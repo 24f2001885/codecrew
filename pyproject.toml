@@ -1,0 +1,60 @@
+[project]
+name = "codecrews"
+version = "2.5.0"
+description = "CodeCrews modular Flask platform (v2.5 tooling configuration)"
+requires-python = ">=3.12"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 120
+extend-exclude = [
+    ".git",
+    ".venv",
+    "__pycache__",
+    "instance",
+    "migrations",
+    "docs",
+    "deploy",
+    ".pytest_cache",
+    ".ruff_cache",
+]
+
+[tool.ruff.lint]
+# Matches TDR v2.5 lint standard (black, flake8, pre-commit) + Ruff fast checks
+select = [
+    "E",   # pycodestyle errors
+    "F",   # pyflakes
+    "W",   # pycodestyle warnings
+    "I",   # isort (import sorting)
+    "B",   # flake8-bugbear
+]
+ignore = [
+    "E501",  # line length handled by formatter (black / ruff format)
+    "B008",  # allow function calls in default arguments (common in Flask/Click)
+]
+
+[tool.ruff.lint.per-file-ignores]
+"wsgi.py" = ["E402"]               # load_dotenv() must execute before importing app
+"app/models/__init__.py" = ["F401"] # re-exports model classes for SQLAlchemy metadata
+"tests/*.py" = ["B011"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+skip-magic-trailing-comma = false
+line-ending = "auto"
+
+[tool.black]
+line-length = 120
+target-version = ["py312"]
+extend-exclude = '''
+/(
+    \.git
+  | \.venv
+  | __pycache__
+  | instance
+  | migrations
+  | docs
+  | deploy
+)/
+'''
