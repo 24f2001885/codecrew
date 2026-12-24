@@ -2,17 +2,17 @@
 # P6B.sh - CodeCrews bridge phase (v1 core -> v2.5 foundation)
 # Actions: start | <name>_submit | integration (Abhishek only)
 # Usage:
-#   Interactive:     bash P6B.sh
-#   Non-interactive: bash P6B.sh <name> <action>
-#                    e.g. bash P6B.sh abhishek start
-#                         bash P6B.sh astha astha_submit
-#                         bash P6B.sh abhishek integration
+#   Interactive:     bash script/P6B.sh
+#   Non-interactive: bash script/P6B.sh <name> <action>
+#                    e.g. bash script/P6B.sh abhishek start
+#                         bash script/P6B.sh astha astha_submit
+#                         bash script/P6B.sh abhishek integration
 #
 # Required tools: git, make, docker (with Compose v2), and an "origin" remote.
 # Container dev tools (run via Makefile.p6b): ruff, flake8, black, pytest,
 #   pytest-cov, hypothesis, flask (Alembic db checks).
 # Recommended host tools: pre-commit (hooks in .pre-commit-config.yaml).
-# Full command cheat sheet: see DEV_TOOLS_GUIDE.md.
+# Full command cheat sheet: see script/DEV_TOOLS_GUIDE.md.
 
 set -euo pipefail
 
@@ -557,6 +557,7 @@ init_phase() {
   fi
   mk down
   git add requirements-dev.txt Dockerfile.p6b docker-compose.p6b.yml Makefile.p6b
+  [ -f script/P6B.sh ] && git add script/P6B.sh
   [ -f P6B.sh ] && git add P6B.sh
   git commit -q -m "P6B: shared tooling and script"
   git push -q -u origin "$PHASE" v1-core
@@ -586,7 +587,7 @@ do_start() {
     : > "$(list_file "$who" "$round")"
     "seed_${who}_${round}"
     prepare_logs
-    git add -A -- . ':!P6B.sh'
+    git add -A -- . ':!P6B.sh' ':!script/P6B.sh'
     git commit -q -m "P6B r$round seed: $who"
   fi
 
@@ -607,7 +608,7 @@ WHAT TO DO
        make -f Makefile.p6b fix FILES="path/to/your_file.py"
        make hooks-run        # optional: run pre-commit hooks on host
   4. git add -A && git commit -m "P6B r$round: your message"
-  5. bash P6B.sh $who ${who}_submit
+  5. bash script/P6B.sh $who ${who}_submit
 
 TEST & LINT ONLY (no push):
   make -f Makefile.p6b build
