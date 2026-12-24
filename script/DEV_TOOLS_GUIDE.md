@@ -3,6 +3,7 @@
 Quick reference for every tool used in `src/` and `script/P6B.sh`.
 
 > Run repo commands inside `src/` (`cd src`). Do **not** re-run legacy seed scripts (`P0.sh`–`P6.sh`, `P1-patch.sh`).
+> `make` is an OS tool (not in `requirements.txt`): install via `sudo apt install -y make` (WSL/Ubuntu) or `winget install GnuWin32.Make` (Windows). `script/P6B.sh` also works without `make` via a built-in `docker compose` fallback.
 
 ---
 

@@ -8,10 +8,11 @@
 #                         bash script/P6B.sh astha astha_submit
 #                         bash script/P6B.sh abhishek integration
 #
-# Required tools: git, make, docker (with Compose v2), and an "origin" remote.
-# Container dev tools (run via Makefile.p6b): ruff, flake8, black, pytest,
-#   pytest-cov, hypothesis, flask (Alembic db checks).
-# Recommended host tools: pre-commit (hooks in .pre-commit-config.yaml).
+# Required tools: git, docker (with Compose v2), and an "origin" remote.
+# Optional host tools: make (falls back to docker compose directly if absent),
+#   pre-commit (hooks in .pre-commit-config.yaml).
+# Container dev tools (run via Makefile.p6b / docker compose): ruff, flake8,
+#   black, pytest, pytest-cov, hypothesis, flask (Alembic db checks).
 # Full command cheat sheet: see script/DEV_TOOLS_GUIDE.md.
 
 set -euo pipefail
@@ -255,7 +256,89 @@ EOF
   fi
 }
 
-mk() { make --no-print-directory -f Makefile.p6b "$@"; }
+mk() {
+  if command -v make >/dev/null 2>&1; then
+    make --no-print-directory -f Makefile.p6b "$@"
+    return
+  fi
+
+  # Pure-Bash fallback when GNU Make is not installed (e.g., default Git Bash / WSL)
+  local target="${1:-help}" arg files="" new_files="" mod_files="" file=""
+  shift || true
+  for arg in "$@"; do
+    case "$arg" in
+      FILES=*)     files="${arg#FILES=}" ;;
+      NEW_FILES=*) new_files="${arg#NEW_FILES=}" ;;
+      MOD_FILES=*) mod_files="${arg#MOD_FILES=}" ;;
+      FILE=*)      file="${arg#FILE=}" ;;
+    esac
+  done
+
+  local dc=(docker compose -f docker-compose.p6b.yml)
+  local run=("${dc[@]}" run --rm test)
+  local pytest_cmd=(pytest -q -p no:cacheprovider)
+
+  case "$target" in
+    build)
+      "${dc[@]}" build test
+      ;;
+    lint-ci)
+      if [ -n "${files// /}" ]; then
+        # shellcheck disable=SC2086
+        "${run[@]}" ruff check --no-cache --select=E9,F63,F7,F82 $files
+      else
+        echo "No changed Python files for lint-ci"
+      fi
+      ;;
+    lint)
+      if [ -n "${new_files// /}" ]; then
+        echo "--> Strict checks (Ruff + Flake8 + Ruff-Format + Black) on NEW files:"
+        "${run[@]}" sh -c "ruff check --no-cache $new_files && flake8 $new_files && ruff format --check --no-cache $new_files && black --check $new_files"
+      else
+        echo "--> No newly created Python files for strict lint."
+      fi
+      if [ -n "${mod_files// /}" ]; then
+        echo "--> Advisory full style report on MODIFIED existing files:"
+        "${run[@]}" sh -c "ruff check --no-cache $mod_files || true; flake8 $mod_files || true; black --check $mod_files || true"
+      fi
+      ;;
+    test-file)
+      [ -n "$file" ] || die "Missing FILE=... for test-file"
+      "${run[@]}" "${pytest_cmd[@]}" "$file"
+      ;;
+    test-collect)
+      [ -n "$file" ] || die "Missing FILE=... for test-collect"
+      "${run[@]}" "${pytest_cmd[@]}" --collect-only "$file"
+      ;;
+    test-existing)
+      "${run[@]}" "${pytest_cmd[@]}" tests --ignore=tests/p6b
+      ;;
+    test)
+      "${run[@]}" "${pytest_cmd[@]}" tests
+      ;;
+    migrate-check)
+      "${dc[@]}" down -v
+      "${run[@]}" sh -c '
+        if [ ! -d migrations/versions ] || [ -z "$(ls -A migrations/versions 2>/dev/null)" ]; then
+          echo "No Alembic migration revisions yet — skipping migrate-check."
+          exit 0
+        fi
+        flask db upgrade &&
+        HEADS=$(flask db heads | grep -c "(head)" || true) &&
+        echo "Alembic head count: $HEADS" &&
+        test "$HEADS" -eq 1 &&
+        flask db downgrade -1 &&
+        flask db upgrade
+      '
+      ;;
+    down)
+      "${dc[@]}" down -v
+      ;;
+    *)
+      die "Fallback target '$target' requires GNU Make. Install it (WSL: sudo apt install -y make | Windows: winget install GnuWin32.Make)."
+      ;;
+  esac
+}
 
 base_ref() {
   if have_ref refs/tags/v1-core; then echo "v1-core"
@@ -757,10 +840,13 @@ EOF
 
 main() {
   local tool who="${1:-}" action="${2:-}" actions
-  for tool in git make docker; do
+  for tool in git docker; do
     command -v "$tool" >/dev/null || die "$tool is not installed."
   done
   docker compose version >/dev/null 2>&1 || die "Docker Compose v2 ('docker compose') is not available."
+  if ! command -v make >/dev/null 2>&1; then
+    warn "make is not installed — using built-in docker compose fallback. (Optional install: WSL 'sudo apt install -y make' | Windows 'winget install GnuWin32.Make')"
+  fi
   if ! command -v pre-commit >/dev/null 2>&1; then
     warn "pre-commit is not installed on host (optional). Install with: pip install pre-commit && pre-commit install"
   fi
