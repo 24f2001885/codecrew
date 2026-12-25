@@ -86,6 +86,7 @@ EOF
 
   if [ ! -e docker-compose.p6b.yml ]; then
     cat > docker-compose.p6b.yml <<'EOF'
+name: codecrew-p6b
 # Offline test stack: the internal network has no outbound access.
 services:
   db:
