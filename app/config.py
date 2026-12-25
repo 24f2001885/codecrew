@@ -24,11 +24,26 @@ class BaseConfig:
     MAIL_SUPPRESS_SEND = os.environ.get("MAIL_SUPPRESS_SEND", "False").lower() in ("true", "1", "yes")
     ADMIN_NOTIFICATION_EMAIL = os.environ.get("ADMIN_NOTIFICATION_EMAIL", "admin@codecrews.example")
 
+    # Background jobs and external services
+    REDIS_URL = os.environ.get("REDIS_URL", "redis://localhost:6379/0")
+    CLAMAV_HOST = os.environ.get("CLAMAV_HOST", "localhost")
+    TOTP_ENCRYPTION_KEY = os.environ.get("TOTP_ENCRYPTION_KEY")
+    BASE_URL = os.environ.get("BASE_URL", "http://localhost:5000")
+
+
     # Uploads - UPLOAD_FOLDER is for PUBLIC media only (never store private attachments/resumes here)
     UPLOAD_FOLDER = os.environ.get("UPLOAD_FOLDER", "app/static/uploads")
+
     # PRIVATE_UPLOAD_FOLDER: request attachments + applicant resumes (never served statically)
     PRIVATE_UPLOAD_FOLDER = os.environ.get("PRIVATE_UPLOAD_FOLDER", "instance/private_uploads")
-    MAX_CONTENT_LENGTH = int(os.environ.get("MAX_CONTENT_LENGTH", 5242880))  # 5MB
+
+    # Maximum size allowed for an individual uploaded file: 5 MB
+    MAX_FILE_BYTES = int(os.environ.get("MAX_FILE_BYTES", 5 * 1024 * 1024))
+
+    # Maximum overall request size: currently 5 MB.
+    # Increase to 25 MB only after per-file validation is implemented.
+    MAX_CONTENT_LENGTH = int(os.environ.get("MAX_CONTENT_LENGTH", 5242880))
+
 
     # Session & Security
     SESSION_COOKIE_SECURE = os.environ.get("SESSION_COOKIE_SECURE", "False").lower() in ("true", "1", "yes")
