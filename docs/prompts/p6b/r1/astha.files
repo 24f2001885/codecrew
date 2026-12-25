@@ -1,0 +1,8 @@
+MODIFY  requirements.txt   (instructions: docs/prompts/p6b/r1/requirements.txt.prompt.md)
+MODIFY  app/config.py   (instructions: docs/prompts/p6b/r1/app/config.py.prompt.md)
+MODIFY  app/services/uploads.py   (instructions: docs/prompts/p6b/r1/app/services/uploads.py.prompt.md)
+MODIFY  app/services/private_files.py   (instructions: docs/prompts/p6b/r1/app/services/private_files.py.prompt.md)
+CREATE  app/jobs/queue.py
+CREATE  app/jobs/mail.py
+CREATE  app/services/scan.py
+CREATE  tests/p6b/test_astha_r1.py
