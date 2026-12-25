@@ -1,15 +1,16 @@
-import os
-from dotenv import load_dotenv
+"""
+FILE PURPOSE: Production entrypoint — P6 finalizes it for Gunicorn.
 
-load_dotenv()
+PROMPT FOR LLM IMPLEMENTATION:
+1. Keep load_dotenv() before importing the factory and the `app` object.
+2. Default FLASK_ENV to "production" when unset in this file only (dev
+   uses `flask run`).
+3. Do not call app.run() unless __main__.
 
-# Default FLASK_ENV to "production" when unset in wsgi.py
-if not os.environ.get("FLASK_ENV"):
-    os.environ["FLASK_ENV"] = "production"
+DEBUGGING:
+# print("[DEBUG] wsgi.py loaded for Gunicorn")
 
-from app import create_app
-
-app = create_app()
-
-if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=5000)
+OFFLINE DOCKER TEST CASES:
+- `gunicorn -w 1 -b 127.0.0.1:8000 wsgi:app` starts and GET /health-less
+  home returns 200 in an integration smoke test.
+"""

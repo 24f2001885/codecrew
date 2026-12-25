@@ -1,61 +1,18 @@
-<footer class="ftco-footer ftco-section">
-  <div class="container">
-    <div class="row mb-5">
-      <div class="col-md">
-        <div class="ftco-footer-widget mb-4">
-          <h2 class="ftco-heading-2">{{ site_settings.site_name|default('CodeCrews') }}</h2>
-          <p>{{ site_settings.site_tagline or 'The premier multi-tenant developer agency showcasing high-performing student engineering teams, collaborative projects, and world-class craft.' }}</p>
-        </div>
-      </div>
-      <div class="col-md">
-        <div class="ftco-footer-widget mb-4 ml-md-4">
-          <h2 class="ftco-heading-2">Quick Links</h2>
-          <ul class="list-unstyled">
-            <li><a href="{{ url_for('public.index') }}">Home</a></li>
-            <li><a href="{{ url_for('public.groups') }}">Browse Groups</a></li>
-            <li><a href="{{ url_for('public.projects') }}">Top Projects</a></li>
-            <li><a href="{{ url_for('public.members') }}">Meet Members</a></li>
-            <li><a href="{{ url_for('public.blog') }}">Dev Log & Blog</a></li>
-            <li><a href="{{ url_for('requests.request_project') }}">Request a Project</a></li>
-            <li><a href="{{ url_for('join.join') }}">Join as a Coder</a></li>
-          </ul>
-        </div>
-      </div>
-      <div class="col-md">
-        <div class="ftco-footer-widget mb-4">
-          <h2 class="ftco-heading-2">Portals</h2>
-          <ul class="list-unstyled">
-            <li><a href="{{ url_for('requests.find_request') }}">Client Inquiries & Hub</a></li>
-            <li><a href="{{ url_for('coder_auth.login') }}">Coder Login</a></li>
-            <li><a href="{{ url_for('auth.login') }}">Admin Login</a></li>
-          </ul>
-        </div>
-      </div>
-      <div class="col-md">
-        <div class="ftco-footer-widget mb-4">
-          <h2 class="ftco-heading-2">Follow Us</h2>
-          {% if site_settings and site_settings.footer_social_links and site_settings.footer_social_links|length > 0 %}
-            <ul class="ftco-footer-social list-unstyled float-md-left float-lft mt-3">
-              {% for network, url in site_settings.footer_social_links.items() %}
-                {% if url %}
-                  <li class="ftco-animate">
-                    <a href="{{ url }}" target="_blank" rel="noopener noreferrer" aria-label="{{ 'GitHub' if network == 'github' else ('LinkedIn' if network == 'linkedin' else network|capitalize) }}">
-                      <span class="icon-{{ network }}"></span>
-                    </a>
-                  </li>
-                {% endif %}
-              {% endfor %}
-            </ul>
-          {% endif %}
-        </div>
-      </div>
-    </div>
-    <div class="row">
-      <div class="col-md-12 text-center">
-        <p class="copyright">
-          Copyright &copy; {{ now.year if now else '2026' }} {{ site_settings.site_name|default('CodeCrews') }}. {{ site_settings.footer_copyright|default('All rights reserved.') }}
-        </p>
-      </div>
-    </div>
-  </div>
-</footer>
+<!--
+FILE PURPOSE: Footer — P6 reads social links from site settings.
+
+PROMPT FOR LLM IMPLEMENTATION:
+1. Keep the 4-column layout.
+2. The "Follow" column renders one icon link per entry in
+   site_settings.footer_social_links, each with an aria-label naming the
+   network, target="_blank" and rel="noopener noreferrer".
+3. Copyright year from the `now` context variable.
+
+DEBUGGING:
+<!-- <script>console.log("[DEBUG] footer P6");</script> -->
+
+OFFLINE DOCKER TEST CASES:
+- With settings containing github and twitter, exactly two social icons
+  render with aria-labels.
+- With no settings the Follow column renders no empty list.
+-->
