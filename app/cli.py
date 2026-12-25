@@ -1,8 +1,9 @@
-import os
 import shutil
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+
 import click
+
 from app.extensions import db
 from app.models.coder_application import CoderApplication
 from app.services.private_files import delete_private, private_root
@@ -14,7 +15,7 @@ def register_cli_commands(app):
     def purge_unverified_applications(days):
         """Purges applications unverified for more than TTL days along with resumes."""
         ttl_days = days if days is not None else app.config.get("UNVERIFIED_APPLICATION_TTL_DAYS", 30)
-        cutoff = datetime.utcnow() - timedelta(days=ttl_days)
+        cutoff = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=ttl_days)
 
         old_unverified = CoderApplication.query.filter(
             CoderApplication.email_verified_at.is_(None),

@@ -1,11 +1,13 @@
 import math
-from datetime import datetime
-from sqlalchemy import or_, func
+from datetime import datetime, timezone
+
+from sqlalchemy import func, or_
+
 from app.extensions import db
+from app.models.blog_post import BlogPost
 from app.models.group import Group
 from app.models.member import Member
 from app.models.project import Project
-from app.models.blog_post import BlogPost
 
 
 def escape_like(val: str) -> str:
@@ -25,7 +27,7 @@ def build_filtered_query(model, query_str=None, tag=None, extra_filters=None):
 
     # Base filters for specific models
     if model == BlogPost:
-        now = datetime.utcnow()
+        now = datetime.now(timezone.utc).replace(tzinfo=None)
         query = query.filter(
             BlogPost.published_at.is_not(None),
             BlogPost.published_at <= now,

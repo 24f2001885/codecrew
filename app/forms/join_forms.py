@@ -1,8 +1,16 @@
-import re
 from flask_wtf import FlaskForm
-from flask_wtf.file import FileField, FileAllowed
-from wtforms import StringField, TextAreaField, SelectMultipleField, SelectField, BooleanField, HiddenField
+from flask_wtf.file import FileAllowed, FileField
+from wtforms import (
+    BooleanField,
+    HiddenField,
+    SelectChoice,
+    SelectField,
+    SelectMultipleField,
+    StringField,
+    TextAreaField,
+)
 from wtforms.validators import DataRequired, Email, Length, Optional, ValidationError
+
 from app.services.alerts import normalize_tags
 
 
@@ -12,11 +20,11 @@ class JoinApplicationForm(FlaskForm):
     project_types = SelectMultipleField(
         "Domains of Interest",
         choices=[
-            ("web_app", "Web Application"),
-            ("mobile_app", "Mobile App"),
-            ("desktop_software", "Desktop Software"),
-            ("api_backend", "API / Backend"),
-            ("other", "Other"),
+            SelectChoice("web_app", "Web Application"),
+            SelectChoice("mobile_app", "Mobile App"),
+            SelectChoice("desktop_software", "Desktop Software"),
+            SelectChoice("api_backend", "API / Backend"),
+            SelectChoice("other", "Other"),
         ],
         validators=[DataRequired(message="Please select at least one domain of interest.")],
     )

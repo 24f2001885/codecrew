@@ -1,18 +1,20 @@
-import math
-from datetime import datetime
-from flask import Blueprint, render_template, request, abort, Response
+from datetime import datetime, timezone
+
+from flask import Blueprint, Response, render_template, request
+
+from app.forms.contact_forms import ContactForm
+from app.models.blog_post import BlogPost
 from app.models.group import Group
 from app.models.member import Member
 from app.models.project import Project
-from app.models.blog_post import BlogPost
-from app.forms.contact_forms import ContactForm
-from app.services.search import search_groups, search_members, search_projects, search_blog_posts
+from app.services.search import search_blog_posts, search_groups, search_members, search_projects
 
 public_bp = Blueprint("public", __name__)
 
 
 class SearchPagination:
     """Helper class providing pagination interface matching Jinja templates."""
+
     def __init__(self, items, page, total_pages, total_count):
         self.items = items
         self.page = page
@@ -41,40 +43,22 @@ class SearchPagination:
 @public_bp.route("/index")
 def index_redirect():
     from flask import redirect, url_for
+
     return redirect(url_for("public.index"), code=301)
 
 
 @public_bp.route("/")
 def index():
-
-    featured_groups = (
-        Group.query.filter_by(featured=True)
-        .order_by(Group.created_at.desc())
-        .limit(6)
-        .all()
-    )
-    teaser_groups = (
-        Group.query.order_by(Group.name.asc())
-        .limit(6)
-        .all()
-    )
+    featured_groups = Group.query.filter_by(featured=True).order_by(Group.created_at.desc()).limit(6).all()
+    teaser_groups = Group.query.order_by(Group.name.asc()).limit(6).all()
 
     # Top & featured projects across all engineering collectives
-    featured_projects = (
-        Project.query.filter_by(featured=True)
-        .order_by(Project.created_at.desc())
-        .limit(6)
-        .all()
-    )
+    featured_projects = Project.query.filter_by(featured=True).order_by(Project.created_at.desc()).limit(6).all()
     if not featured_projects:
-        featured_projects = (
-            Project.query.order_by(Project.created_at.desc())
-            .limit(6)
-            .all()
-        )
+        featured_projects = Project.query.order_by(Project.created_at.desc()).limit(6).all()
 
     # Latest engineering insights and blog posts
-    now = datetime.utcnow()
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
     latest_posts = (
         BlogPost.query.filter(
             BlogPost.published_at.is_not(None),
@@ -86,6 +70,7 @@ def index():
     )
 
     from app.services.site_context import platform_stats
+
     stats = platform_stats()
 
     return render_template(
@@ -96,8 +81,6 @@ def index():
         latest_posts=latest_posts,
         stats=stats,
     )
-
-
 
 
 @public_bp.route("/groups")
@@ -173,7 +156,7 @@ def group_detail(slug):
     members_list = group.members.order_by(Member.display_order.asc()).all()
     projects_list = group.projects.order_by(Project.featured.desc(), Project.created_at.desc()).all()
 
-    now = datetime.utcnow()
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
     blog_posts = (
         group.blog_posts.filter(
             BlogPost.published_at.is_not(None),
@@ -187,7 +170,11 @@ def group_detail(slug):
     years_active = max(1, current_year - group.founded_year) if group.founded_year else 1
 
     stats = {
-        "completed_projects": sum(1 for p in projects_list if getattr(p, 'status', None) == 'completed') if any(getattr(p, 'status', None) == 'completed' for p in projects_list) else len(projects_list),
+        "completed_projects": (
+            sum(1 for p in projects_list if getattr(p, "status", None) == "completed")
+            if any(getattr(p, "status", None) == "completed" for p in projects_list)
+            else len(projects_list)
+        ),
         "members": len(members_list),
         "years_active": years_active,
         "total_projects": len(projects_list),
@@ -282,7 +269,7 @@ def blog():
 @public_bp.route("/group/<group_slug>/blog/<slug>")
 @public_bp.route("/blog/<slug>", endpoint="blog_detail")
 def blog_detail(slug, group_slug=None):
-    now = datetime.utcnow()
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
     query = BlogPost.query.filter(
         BlogPost.slug == slug,
         BlogPost.published_at.is_not(None),
@@ -314,7 +301,7 @@ def blog_detail(slug, group_slug=None):
 @public_bp.route("/sitemap.xml")
 def sitemap():
     base = request.host_url.rstrip("/")
-    now = datetime.utcnow()
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
     pages = [
         {"loc": f"{base}/", "priority": "1.0", "changefreq": "daily"},
         {"loc": f"{base}/groups", "priority": "0.9", "changefreq": "daily"},
@@ -325,25 +312,17 @@ def sitemap():
         {"loc": f"{base}/join", "priority": "0.8", "changefreq": "weekly"},
     ]
     for g in Group.query.all():
-        pages.append({
-            "loc": f"{base}/group/{g.slug}",
-            "priority": "0.85",
-            "changefreq": "weekly"
-        })
+        pages.append({"loc": f"{base}/group/{g.slug}", "priority": "0.85", "changefreq": "weekly"})
     for p in BlogPost.query.filter(BlogPost.published_at.is_not(None), BlogPost.published_at <= now).all():
-        pages.append({
-            "loc": f"{base}/blog/{p.slug}",
-            "priority": "0.75",
-            "changefreq": "monthly"
-        })
+        pages.append({"loc": f"{base}/blog/{p.slug}", "priority": "0.75", "changefreq": "monthly"})
     xml = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
     for p in pages:
-        xml.append('  <url>')
+        xml.append("  <url>")
         xml.append(f'    <loc>{p["loc"]}</loc>')
         xml.append(f'    <changefreq>{p["changefreq"]}</changefreq>')
         xml.append(f'    <priority>{p["priority"]}</priority>')
-        xml.append('  </url>')
-    xml.append('</urlset>')
+        xml.append("  </url>")
+    xml.append("</urlset>")
     return Response("\n".join(xml), mimetype="application/xml")
 
 
@@ -358,4 +337,3 @@ Disallow: /coder/
 Sitemap: {base}/sitemap.xml
 """
     return Response(content, mimetype="text/plain")
-

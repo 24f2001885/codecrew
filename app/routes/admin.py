@@ -1,40 +1,43 @@
-import os
 import csv
 import io
-from datetime import datetime
-from flask import Blueprint, render_template, redirect, url_for, flash, request, abort, Response
-from app.extensions import db
+import os
+from datetime import datetime, timezone
+
+from flask import Blueprint, Response, abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user
+from wtforms import SelectChoice
+
+from app.extensions import db
+from app.forms.blog_forms import BlogPostForm
+from app.forms.coder_forms import CoderAdminForm, CoderEditForm, GrantAccessForm
+from app.forms.group_forms import GroupForm
+from app.forms.join_forms import AdminAlertNotifyForm, AdminConvertApplicationForm
+from app.forms.member_forms import MemberForm
+from app.forms.project_forms import ProjectForm
+from app.forms.settings_forms import SettingsForm
+from app.models.audit_log import AuditLog
+from app.models.blog_post import BlogPost
+from app.models.coder_application import CoderApplication
+from app.models.coder_user import CoderUser
+from app.models.contact_message import ContactMessage
+from app.models.domain_alert import DomainAlert
+from app.models.domain_alert_delivery import DomainAlertDelivery
 from app.models.group import Group
 from app.models.member import Member
 from app.models.project import Project
-from app.models.contact_message import ContactMessage
-from app.models.project_request import ProjectRequest
-from app.models.project_offer import ProjectOffer
 from app.models.project_discussion import ProjectDiscussionMessage
-from app.models.blog_post import BlogPost
-from app.models.site_settings import SiteSettings
-from app.models.coder_user import CoderUser
+from app.models.project_offer import ProjectOffer
+from app.models.project_request import ProjectRequest
 from app.models.request_access_grant import RequestAccessGrant
-from app.models.audit_log import AuditLog
-from app.models.coder_application import CoderApplication
-from app.models.domain_alert import DomainAlert
-from app.models.domain_alert_delivery import DomainAlertDelivery
-from app.forms.group_forms import GroupForm
-from app.forms.member_forms import MemberForm
-from app.forms.project_forms import ProjectForm
-from app.forms.blog_forms import BlogPostForm
-from app.forms.settings_forms import SettingsForm
-from app.forms.coder_forms import CoderAdminForm, CoderEditForm, GrantAccessForm
-from app.forms.join_forms import AdminConvertApplicationForm, AdminAlertNotifyForm
-from app.security.decorators import super_admin_required, apply_guard_to_blueprint
-from app.services.slugs import unique_slug
-from app.services.uploads import save_upload, delete_upload, replace_upload, UploadError
-from app.services.private_files import send_private, delete_private
-from app.services.tokens import make_token
-from app.services.mailer import send_coder_invite, send_opportunity_assigned
+from app.models.site_settings import SiteSettings
+from app.security.decorators import apply_guard_to_blueprint, super_admin_required
 from app.services.alerts import find_matching_applications, format_default_summary, send_alert_batch
 from app.services.audit import record_audit
+from app.services.mailer import send_coder_invite, send_opportunity_assigned
+from app.services.private_files import delete_private, send_private
+from app.services.slugs import unique_slug
+from app.services.tokens import make_token
+from app.services.uploads import UploadError, delete_upload, replace_upload, save_upload
 
 admin_bp = Blueprint("admin", __name__, url_prefix="/admin")
 
@@ -91,15 +94,23 @@ def export_requests_csv():
     writer = csv.writer(output)
     writer.writerow(["ID", "Name", "Email", "Company", "Project Type", "Budget", "Timeline", "Status", "Created At"])
     for r in ProjectRequest.query.order_by(ProjectRequest.created_at.desc()).all():
-        writer.writerow([
-            r.id, r.name, r.email, r.company or "", r.project_type,
-            r.budget_range or "", r.timeline or "", r.status,
-            r.created_at.strftime("%Y-%m-%d %H:%M:%S") if r.created_at else ""
-        ])
+        writer.writerow(
+            [
+                r.id,
+                r.name,
+                r.email,
+                r.company or "",
+                r.project_type,
+                r.budget_range or "",
+                r.timeline or "",
+                r.status,
+                r.created_at.strftime("%Y-%m-%d %H:%M:%S") if r.created_at else "",
+            ]
+        )
     return Response(
         output.getvalue(),
         mimetype="text/csv",
-        headers={"Content-Disposition": "attachment;filename=codecrews_project_requests.csv"}
+        headers={"Content-Disposition": "attachment;filename=codecrews_project_requests.csv"},
     )
 
 
@@ -109,17 +120,22 @@ def export_applications_csv():
     writer = csv.writer(output)
     writer.writerow(["ID", "Name", "Email", "Headline", "Domains", "Verified", "Status", "Created At"])
     for a in CoderApplication.query.order_by(CoderApplication.created_at.desc()).all():
-        writer.writerow([
-            a.id, a.name, a.email, a.headline or "",
-            ", ".join(a.domain_tags) if a.domain_tags else "",
-            "Yes" if a.email_verified_at else "No",
-            a.status,
-            a.created_at.strftime("%Y-%m-%d %H:%M:%S") if a.created_at else ""
-        ])
+        writer.writerow(
+            [
+                a.id,
+                a.name,
+                a.email,
+                a.headline or "",
+                ", ".join(a.domain_tags) if a.domain_tags else "",
+                "Yes" if a.email_verified_at else "No",
+                a.status,
+                a.created_at.strftime("%Y-%m-%d %H:%M:%S") if a.created_at else "",
+            ]
+        )
     return Response(
         output.getvalue(),
         mimetype="text/csv",
-        headers={"Content-Disposition": "attachment;filename=codecrews_coder_applications.csv"}
+        headers={"Content-Disposition": "attachment;filename=codecrews_coder_applications.csv"},
     )
 
 
@@ -129,19 +145,21 @@ def export_members_csv():
     writer = csv.writer(output)
     writer.writerow(["ID", "Name", "Role", "Group", "Skills", "Created At"])
     for m in Member.query.order_by(Member.name.asc()).all():
-        writer.writerow([
-            m.id, m.name, m.role or "",
-            m.group.name if m.group else "",
-            ", ".join(m.skill_tags) if m.skill_tags else "",
-            m.created_at.strftime("%Y-%m-%d %H:%M:%S") if m.created_at else ""
-        ])
+        writer.writerow(
+            [
+                m.id,
+                m.name,
+                m.role or "",
+                m.group.name if m.group else "",
+                ", ".join(m.skill_tags) if m.skill_tags else "",
+                m.created_at.strftime("%Y-%m-%d %H:%M:%S") if m.created_at else "",
+            ]
+        )
     return Response(
         output.getvalue(),
         mimetype="text/csv",
-        headers={"Content-Disposition": "attachment;filename=codecrews_members.csv"}
+        headers={"Content-Disposition": "attachment;filename=codecrews_members.csv"},
     )
-
-
 
 
 # -----------------------------------------------------------------------------
@@ -248,7 +266,7 @@ def group_edit(id):
             if form.cover_image.data and hasattr(form.cover_image.data, "filename") and form.cover_image.data.filename:
                 group.cover_image = replace_upload(group.cover_image, form.cover_image.data, "covers", "image")
 
-            group.updated_at = datetime.utcnow()
+            group.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
             db.session.commit()
             flash(f"Group '{group.name}' updated successfully.", "success")
             return redirect(url_for("admin.groups"))
@@ -421,7 +439,7 @@ def project_create(id):
     if form.validate_on_submit():
         try:
             slug = unique_slug(Project, form.title.data, scope={"group_id": group.id})
-            
+
             # Handle gallery/screenshot uploads
             files = [f for f in (form.gallery_files.data or []) if getattr(f, "filename", None)]
             alts = [line.strip() for line in (form.gallery_alts.data or "").splitlines() if line.strip()]
@@ -496,7 +514,7 @@ def project_edit(id, project_id):
             # Check remove_image list
             remove_images = set(request.form.getlist("remove_image"))
             curr_gallery = []
-            for item in (project.gallery_images or []):
+            for item in project.gallery_images or []:
                 if isinstance(item, dict):
                     if item.get("path") in remove_images:
                         delete_upload(item.get("path"))
@@ -524,7 +542,9 @@ def project_edit(id, project_id):
             db.session.rollback()
             flash(f"Failed to update project: {e}", "danger")
 
-    return render_template("admin/project_form.html", form=form, group=group, project=project, title=f"Edit {project.title}")
+    return render_template(
+        "admin/project_form.html", form=form, group=group, project=project, title=f"Edit {project.title}"
+    )
 
 
 @admin_bp.route("/groups/<id>/projects/<project_id>/delete", methods=["POST"])
@@ -536,7 +556,7 @@ def project_delete(id, project_id):
 
     project_title = project.title
     try:
-        for img in (project.gallery_images or []):
+        for img in project.gallery_images or []:
             if isinstance(img, dict) and img.get("path"):
                 delete_upload(img["path"])
         if project.screenshot:
@@ -727,7 +747,7 @@ def blog():
 def blog_new():
     form = BlogPostForm()
     groups = Group.query.order_by(Group.name.asc()).all()
-    form.group_id.choices = [(g.id, g.name) for g in groups]
+    form.group_id.choices = [SelectChoice(g.id, g.name) for g in groups]
 
     if form.validate_on_submit():
         group = db.session.get(Group, form.group_id.data)
@@ -745,7 +765,7 @@ def blog_new():
                 return render_template("admin/blog_form.html", form=form, post=None)
 
         tags = form.parse_tags()
-        published_at = datetime.utcnow() if form.published.data else None
+        published_at = datetime.now(timezone.utc).replace(tzinfo=None) if form.published.data else None
 
         post = BlogPost(
             group_id=form.group_id.data,
@@ -769,7 +789,7 @@ def blog_edit(id):
     post = db.session.get(BlogPost, id) or abort(404)
     form = BlogPostForm(obj=post)
     groups = Group.query.order_by(Group.name.asc()).all()
-    form.group_id.choices = [(g.id, g.name) for g in groups]
+    form.group_id.choices = [SelectChoice(g.id, g.name) for g in groups]
 
     if request.method == "GET":
         form.group_id.data = post.group_id
@@ -778,7 +798,9 @@ def blog_edit(id):
 
     if form.validate_on_submit():
         if form.title.data.strip() != post.title or form.group_id.data != post.group_id:
-            post.slug = unique_slug(BlogPost, form.title.data, scope={"group_id": form.group_id.data}, exclude_id=post.id)
+            post.slug = unique_slug(
+                BlogPost, form.title.data, scope={"group_id": form.group_id.data}, exclude_id=post.id
+            )
 
         post.title = form.title.data.strip()
         post.group_id = form.group_id.data
@@ -787,14 +809,16 @@ def blog_edit(id):
 
         if form.cover_image.data:
             try:
-                post.cover_image_path = replace_upload(form.cover_image.data, old_path=post.cover_image_path, subfolder="covers")
+                post.cover_image_path = replace_upload(
+                    form.cover_image.data, old_path=post.cover_image_path, subfolder="covers"
+                )
             except UploadError as e:
                 flash(f"Cover image error: {e}", "danger")
                 return render_template("admin/blog_form.html", form=form, post=post)
 
         if form.published.data:
             if not post.published_at:
-                post.published_at = datetime.utcnow()
+                post.published_at = datetime.now(timezone.utc).replace(tzinfo=None)
         else:
             post.published_at = None
 
@@ -877,7 +901,9 @@ def settings():
     if form.validate_on_submit():
         settings_obj.site_name = form.site_name.data.strip() if form.site_name.data else "CodeCrews"
         settings_obj.site_tagline = form.site_tagline.data.strip() if form.site_tagline.data else None
-        settings_obj.footer_copyright = form.footer_copyright.data.strip() if form.footer_copyright.data else "CodeCrews. All rights reserved."
+        settings_obj.footer_copyright = (
+            form.footer_copyright.data.strip() if form.footer_copyright.data else "CodeCrews. All rights reserved."
+        )
 
         settings_obj.hero_headline = form.hero_headline.data.strip() if form.hero_headline.data else None
         settings_obj.hero_subheadline = form.hero_subheadline.data.strip() if form.hero_subheadline.data else None
@@ -888,7 +914,9 @@ def settings():
         settings_obj.coder_banner_cta = form.coder_banner_cta.data.strip() if form.coder_banner_cta.data else None
 
         settings_obj.spotlight_badge = form.spotlight_badge.data.strip() if form.spotlight_badge.data else "Spotlight"
-        settings_obj.spotlight_title = form.spotlight_title.data.strip() if form.spotlight_title.data else "Featured Groups"
+        settings_obj.spotlight_title = (
+            form.spotlight_title.data.strip() if form.spotlight_title.data else "Featured Groups"
+        )
         settings_obj.spotlight_subtitle = form.spotlight_subtitle.data.strip() if form.spotlight_subtitle.data else None
         settings_obj.explore_title = form.explore_title.data.strip() if form.explore_title.data else "Explore Groups"
         settings_obj.explore_subtitle = form.explore_subtitle.data.strip() if form.explore_subtitle.data else None
@@ -930,10 +958,14 @@ def settings():
 
         # SEO defaults
         settings_obj.seo_default_title = form.seo_default_title.data.strip() if form.seo_default_title.data else None
-        settings_obj.seo_default_description = form.seo_default_description.data.strip() if form.seo_default_description.data else None
+        settings_obj.seo_default_description = (
+            form.seo_default_description.data.strip() if form.seo_default_description.data else None
+        )
         if form.seo_default_og_image.data and getattr(form.seo_default_og_image.data, "filename", None):
             try:
-                settings_obj.seo_default_og_image = replace_upload(form.seo_default_og_image.data, old_path=settings_obj.seo_default_og_image, subfolder="covers")
+                settings_obj.seo_default_og_image = replace_upload(
+                    form.seo_default_og_image.data, old_path=settings_obj.seo_default_og_image, subfolder="covers"
+                )
             except UploadError as e:
                 flash(f"Error uploading OG image: {e}", "danger")
                 return render_template("admin/settings.html", form=form, settings=settings_obj)
@@ -951,7 +983,7 @@ def settings():
         settings_obj.coder_applications_open = bool(form.coder_applications_open.data)
         settings_obj.auto_send_domain_alerts = bool(form.auto_send_domain_alerts.data)
 
-        settings_obj.updated_at = datetime.utcnow()
+        settings_obj.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
         db.session.commit()
         flash("Settings saved.", "success")
         return redirect(url_for("admin.settings"))
@@ -995,7 +1027,9 @@ def coder_new():
     # Populate member choices with members who do NOT yet have a coder account
     existing_coder_member_ids = {c.member_id for c in CoderUser.query.all()}
     eligible_members = [m for m in members if m.id not in existing_coder_member_ids]
-    form.member_id.choices = [(m.id, f"{m.name} ({m.group.name if m.group else 'No Group'})") for m in eligible_members]
+    form.member_id.choices = [
+        SelectChoice(m.id, f"{m.name} ({m.group.name if m.group else 'No Group'})") for m in eligible_members
+    ]
 
     if form.validate_on_submit():
         member_id = form.member_id.data
@@ -1021,7 +1055,7 @@ def coder_new():
             email=email,
             status="invited",
             created_by_admin_id=current_user.id,
-            invite_sent_at=datetime.utcnow(),
+            invite_sent_at=datetime.now(timezone.utc).replace(tzinfo=None),
         )
         db.session.add(coder)
         db.session.flush()
@@ -1029,11 +1063,18 @@ def coder_new():
         token = make_token("coder_invite", {"id": coder.id})
         send_coder_invite(coder, token)
 
-        record_audit("admin", current_user.id, "coder.created", "coder_user", str(coder.id), {
-            "username": coder.username,
-            "email": coder.email,
-            "member_id": str(member_id),
-        })
+        record_audit(
+            "admin",
+            current_user.id,
+            "coder.created",
+            "coder_user",
+            str(coder.id),
+            {
+                "username": coder.username,
+                "email": coder.email,
+                "member_id": str(member_id),
+            },
+        )
 
         db.session.commit()
         flash(f"Invitation sent to {coder.email}.", "success")
@@ -1068,13 +1109,20 @@ def coder_edit(id):
         if email_changed and coder.status == "invited":
             token = make_token("coder_invite", {"id": coder.id})
             send_coder_invite(coder, token)
-            coder.invite_sent_at = datetime.utcnow()
+            coder.invite_sent_at = datetime.now(timezone.utc).replace(tzinfo=None)
             flash(f"Updated and re-sent invite to {coder.email}.", "info")
 
-        record_audit("admin", current_user.id, "coder.updated", "coder_user", str(coder.id), {
-            "username": coder.username,
-            "email": coder.email,
-        })
+        record_audit(
+            "admin",
+            current_user.id,
+            "coder.updated",
+            "coder_user",
+            str(coder.id),
+            {
+                "username": coder.username,
+                "email": coder.email,
+            },
+        )
         db.session.commit()
         flash("Coder account updated.", "success")
         return redirect(url_for("admin.coders"))
@@ -1088,25 +1136,41 @@ def coder_revoke(id):
     reason = request.form.get("revoke_reason", "").strip() or None
 
     coder.status = "revoked"
-    coder.revoked_at = datetime.utcnow()
+    coder.revoked_at = datetime.now(timezone.utc).replace(tzinfo=None)
     coder.revoked_by_admin_id = current_user.id
     coder.revoke_reason = reason
 
     # Revoke all open grants
-    open_grants = RequestAccessGrant.query.filter_by(coder_id=coder.id).filter(RequestAccessGrant.revoked_at.is_(None)).all()
+    open_grants = (
+        RequestAccessGrant.query.filter_by(coder_id=coder.id).filter(RequestAccessGrant.revoked_at.is_(None)).all()
+    )
     for grant in open_grants:
-        grant.revoked_at = datetime.utcnow()
+        grant.revoked_at = datetime.now(timezone.utc).replace(tzinfo=None)
         grant.revoked_by_admin_id = current_user.id
         grant.revoke_reason = f"Coder revoked: {reason}" if reason else "Coder account revoked"
-        record_audit("admin", current_user.id, "grant.revoked", "request_access_grant", str(grant.id), {
-            "reason": grant.revoke_reason,
-            "project_request_id": str(grant.project_request_id),
-        })
+        record_audit(
+            "admin",
+            current_user.id,
+            "grant.revoked",
+            "request_access_grant",
+            str(grant.id),
+            {
+                "reason": grant.revoke_reason,
+                "project_request_id": str(grant.project_request_id),
+            },
+        )
 
-    record_audit("admin", current_user.id, "coder.revoked", "coder_user", str(coder.id), {
-        "reason": reason,
-        "revoked_grants_count": len(open_grants),
-    })
+    record_audit(
+        "admin",
+        current_user.id,
+        "coder.revoked",
+        "coder_user",
+        str(coder.id),
+        {
+            "reason": reason,
+            "revoked_grants_count": len(open_grants),
+        },
+    )
 
     db.session.commit()
     flash(f"Coder '{coder.username}' has been revoked and all active grants have been closed.", "warning")
@@ -1123,12 +1187,22 @@ def coder_reinstate(id):
     coder.revoked_by_admin_id = None
     coder.revoke_reason = None
 
-    record_audit("admin", current_user.id, "coder.reinstated", "coder_user", str(coder.id), {
-        "restored_status": coder.status,
-    })
+    record_audit(
+        "admin",
+        current_user.id,
+        "coder.reinstated",
+        "coder_user",
+        str(coder.id),
+        {
+            "restored_status": coder.status,
+        },
+    )
 
     db.session.commit()
-    flash(f"Coder '{coder.username}' has been reinstated (status: {coder.status}). Note: previous grants remain revoked.", "success")
+    flash(
+        f"Coder '{coder.username}' has been reinstated (status: {coder.status}). Note: previous grants remain revoked.",
+        "success",
+    )
     return redirect(url_for("admin.coders"))
 
 
@@ -1141,11 +1215,18 @@ def coder_resend_invite(id):
 
     token = make_token("coder_invite", {"id": coder.id})
     send_coder_invite(coder, token)
-    coder.invite_sent_at = datetime.utcnow()
+    coder.invite_sent_at = datetime.now(timezone.utc).replace(tzinfo=None)
 
-    record_audit("admin", current_user.id, "coder.invite_resent", "coder_user", str(coder.id), {
-        "email": coder.email,
-    })
+    record_audit(
+        "admin",
+        current_user.id,
+        "coder.invite_resent",
+        "coder_user",
+        str(coder.id),
+        {
+            "email": coder.email,
+        },
+    )
 
     db.session.commit()
     flash(f"A new invitation has been sent to {coder.email}.", "success")
@@ -1158,14 +1239,18 @@ def coder_resend_invite(id):
 @admin_bp.route("/project-requests/<id>", endpoint="project_request_detail")
 def project_request_detail(id):
     req_item = db.session.get(ProjectRequest, id) or abort(404)
-    grants = RequestAccessGrant.query.filter_by(project_request_id=req_item.id).order_by(RequestAccessGrant.granted_at.desc()).all()
+    grants = (
+        RequestAccessGrant.query.filter_by(project_request_id=req_item.id)
+        .order_by(RequestAccessGrant.granted_at.desc())
+        .all()
+    )
     active_coders = CoderUser.query.filter_by(status="active").order_by(CoderUser.username.asc()).all()
     offers = req_item.offers.order_by(ProjectOffer.created_at.desc()).all()
     discussion_messages = req_item.discussion_messages.order_by(ProjectDiscussionMessage.created_at.asc()).all()
     milestones = req_item.milestones.all()
 
     form = GrantAccessForm()
-    form.coder_id.choices = [(c.id, f"{c.username} ({c.email})") for c in active_coders]
+    form.coder_id.choices = [SelectChoice(c.id, f"{c.username} ({c.email})") for c in active_coders]
 
     return render_template(
         "admin/request_detail.html",
@@ -1214,6 +1299,7 @@ def project_request_domain_tags(id):
     raw_tags = request.form.get("domain_tags", "")
     try:
         from app.forms import parse_tag_string
+
         tags = parse_tag_string(raw_tags)
     except Exception as e:
         flash(f"Invalid domain tags: {e}", "danger")
@@ -1232,7 +1318,7 @@ def project_request_grant(id):
     active_coders = CoderUser.query.filter_by(status="active").order_by(CoderUser.username.asc()).all()
 
     form = GrantAccessForm()
-    form.coder_id.choices = [(c.id, f"{c.username} ({c.email})") for c in active_coders]
+    form.coder_id.choices = [SelectChoice(c.id, f"{c.username} ({c.email})") for c in active_coders]
 
     if form.validate_on_submit():
         coder_id = form.coder_id.data
@@ -1242,7 +1328,11 @@ def project_request_grant(id):
             return redirect(url_for("admin.project_request_detail", id=id))
 
         # Check for active grant
-        existing = RequestAccessGrant.query.filter_by(project_request_id=req_item.id, coder_id=coder.id).filter(RequestAccessGrant.revoked_at.is_(None)).first()
+        existing = (
+            RequestAccessGrant.query.filter_by(project_request_id=req_item.id, coder_id=coder.id)
+            .filter(RequestAccessGrant.revoked_at.is_(None))
+            .first()
+        )
         if existing and existing.is_active:
             flash(f"Coder '{coder.username}' already has an active grant for this request.", "warning")
             return redirect(url_for("admin.project_request_detail", id=id))
@@ -1258,12 +1348,19 @@ def project_request_grant(id):
         db.session.flush()
 
         send_opportunity_assigned(coder, grant)
-        record_audit("admin", current_user.id, "grant.created", "request_access_grant", str(grant.id), {
-            "coder_id": str(coder.id),
-            "project_request_id": str(req_item.id),
-            "scope": grant.scope,
-            "expires_at": grant.expires_at.isoformat() if grant.expires_at else None,
-        })
+        record_audit(
+            "admin",
+            current_user.id,
+            "grant.created",
+            "request_access_grant",
+            str(grant.id),
+            {
+                "coder_id": str(coder.id),
+                "project_request_id": str(req_item.id),
+                "scope": grant.scope,
+                "expires_at": grant.expires_at.isoformat() if grant.expires_at else None,
+            },
+        )
         db.session.commit()
         flash(f"Granted access to {coder.username}.", "success")
         return redirect(url_for("admin.project_request_detail", id=id))
@@ -1274,7 +1371,9 @@ def project_request_grant(id):
     return redirect(url_for("admin.project_request_detail", id=id))
 
 
-@admin_bp.route("/project-requests/<id>/grants/<grant_id>/revoke", methods=["POST"], endpoint="project_request_revoke_grant")
+@admin_bp.route(
+    "/project-requests/<id>/grants/<grant_id>/revoke", methods=["POST"], endpoint="project_request_revoke_grant"
+)
 def project_request_revoke_grant(id, grant_id):
     req_item = db.session.get(ProjectRequest, id) or abort(404)
     grant = db.session.get(RequestAccessGrant, grant_id) or abort(404)
@@ -1282,15 +1381,22 @@ def project_request_revoke_grant(id, grant_id):
         abort(404)
 
     reason = request.form.get("revoke_reason", "").strip() or None
-    grant.revoked_at = datetime.utcnow()
+    grant.revoked_at = datetime.now(timezone.utc).replace(tzinfo=None)
     grant.revoked_by_admin_id = current_user.id
     grant.revoke_reason = reason
 
-    record_audit("admin", current_user.id, "grant.revoked", "request_access_grant", str(grant.id), {
-        "reason": reason,
-        "coder_id": str(grant.coder_id),
-        "project_request_id": str(req_item.id),
-    })
+    record_audit(
+        "admin",
+        current_user.id,
+        "grant.revoked",
+        "request_access_grant",
+        str(grant.id),
+        {
+            "reason": reason,
+            "coder_id": str(grant.coder_id),
+            "project_request_id": str(req_item.id),
+        },
+    )
     db.session.commit()
     flash("Grant revoked.", "warning")
     return redirect(url_for("admin.project_request_detail", id=id))
@@ -1367,7 +1473,7 @@ def coder_application_detail(id):
 
     convert_form = AdminConvertApplicationForm()
     groups = Group.query.order_by(Group.name.asc()).all()
-    convert_form.group_id.choices = [(str(g.id), g.name) for g in groups]
+    convert_form.group_id.choices = [SelectChoice(str(g.id), g.name) for g in groups]
     if request.method == "GET":
         convert_form.member_name.data = app_record.name
 
@@ -1412,7 +1518,7 @@ def coder_application_convert(id):
     app_record = db.session.get(CoderApplication, id) or abort(404)
     form = AdminConvertApplicationForm()
     groups = Group.query.order_by(Group.name.asc()).all()
-    form.group_id.choices = [(str(g.id), g.name) for g in groups]
+    form.group_id.choices = [SelectChoice(str(g.id), g.name) for g in groups]
 
     if form.validate_on_submit():
         group = db.session.get(Group, form.group_id.data)
@@ -1447,7 +1553,7 @@ def coder_application_convert(id):
             email=app_record.email.lower(),
             status="invited",
             created_by_admin_id=current_user.id,
-            invite_sent_at=datetime.utcnow(),
+            invite_sent_at=datetime.now(timezone.utc).replace(tzinfo=None),
         )
         db.session.add(coder)
         db.session.flush()
@@ -1506,16 +1612,15 @@ def project_request_notify(id):
         summary = form.summary.data.strip()
         result = send_alert_batch(req_obj, summary=summary, admin_id=current_user.id, is_auto=False)
         flash(
-            f"Alerts sent to {result['sent']} applicant(s) ({result['failed']} failed) — {result['remaining']} remaining.",
+            f"Alerts sent to {result['sent']} applicant(s) ({result['failed']} failed)"
+            f" — {result['remaining']} remaining.",
             "success" if result["sent"] > 0 else "info",
         )
         return redirect(url_for("admin.project_request_notify", id=id))
 
     # Past alerts and deliveries for this request
     past_alerts = (
-        DomainAlert.query.filter_by(project_request_id=req_obj.id)
-        .order_by(DomainAlert.created_at.desc())
-        .all()
+        DomainAlert.query.filter_by(project_request_id=req_obj.id).order_by(DomainAlert.created_at.desc()).all()
     )
     interested_deliveries = (
         DomainAlertDelivery.query.join(DomainAlert)
@@ -1535,4 +1640,3 @@ def project_request_notify(id):
         past_alerts=past_alerts,
         interested_deliveries=interested_deliveries,
     )
-

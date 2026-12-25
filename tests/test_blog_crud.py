@@ -1,8 +1,10 @@
-from datetime import datetime
+from datetime import datetime, timezone
+
 import pytest
+
 from app.extensions import db
-from app.models.group import Group
 from app.models.blog_post import BlogPost
+from app.models.group import Group
 
 
 @pytest.fixture
@@ -27,7 +29,10 @@ def test_create_published_post_appears_on_group_page_only(logged_in_client, app,
     post_data = {
         "group_id": g1_id,
         "title": "Securing Flask Applications with CSRF",
-        "content": "This is a comprehensive guide to protecting Flask routes with CSRF tokens and secure session management.",
+        "content": (
+            "This is a comprehensive guide to protecting Flask routes with CSRF tokens "
+            "and secure session management."
+        ),
         "tags": "security, flask, python",
         "published": "y",
     }
@@ -179,7 +184,7 @@ def test_post_content_is_escaped_on_public_page(logged_in_client, app, blog_grou
             title="Testing Script Escaping",
             slug="testing-script-escaping",
             content=f"Paragraph 1 containing {xss_payload}\n\nParagraph 2 safely rendered.",
-            published_at=datetime.utcnow(),
+            published_at=datetime.now(timezone.utc).replace(tzinfo=None),
         )
         db.session.add(p)
         db.session.commit()

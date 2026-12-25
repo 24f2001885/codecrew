@@ -1,6 +1,11 @@
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
+
 from app.extensions import db
+
+
+def _utcnow():
+    return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
 class DomainAlertDelivery(db.Model):
@@ -25,15 +30,15 @@ class DomainAlertDelivery(db.Model):
         default="sent",
     )
     error = db.Column(db.String(255), nullable=True)
-    sent_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    sent_at = db.Column(db.DateTime, default=_utcnow, nullable=False)
     interested_at = db.Column(db.DateTime, nullable=True)
 
-    __table_args__ = (
-        db.UniqueConstraint("alert_id", "application_id", name="uq_alert_application"),
-    )
+    __table_args__ = (db.UniqueConstraint("alert_id", "application_id", name="uq_alert_application"),)
 
     alert = db.relationship("DomainAlert", back_populates="deliveries")
     application = db.relationship("CoderApplication", back_populates="deliveries")
 
     def __repr__(self):
-        return f"<DomainAlertDelivery id={self.id} alert={self.alert_id} app={self.application_id} status={self.status}>"
+        return (
+            f"<DomainAlertDelivery id={self.id} alert={self.alert_id} app={self.application_id} status={self.status}>"
+        )

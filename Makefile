@@ -5,18 +5,36 @@
 
 .DEFAULT_GOAL := help
 
-PYTHON       ?= python
+PYTHON       ?= $(shell command -v python3 2>/dev/null || command -v python 2>/dev/null || echo python3)
+COMPOSE      ?= docker compose
+COMPOSE_TEST ?= docker compose -f docker-compose.test.yml
+COMPOSE_PROD ?= docker compose -f docker-compose.prod.yml
+COMPOSE_P6B  ?= docker compose -f docker-compose.p6b.yml
+
+# Prefer local Python tools when installed; otherwise fall back to the P6B Docker test container.
+HAS_LOCAL_RUFF := $(shell $(PYTHON) -c "import ruff" 2>/dev/null && echo 1)
+ifeq ($(HAS_LOCAL_RUFF),1)
 PYTEST       ?= $(PYTHON) -m pytest
 RUFF         ?= $(PYTHON) -m ruff
 FLAKE8       ?= $(PYTHON) -m flake8
 BLACK        ?= $(PYTHON) -m black
-PRE_COMMIT   ?= $(PYTHON) -m pre_commit
-FLASK_APP    ?= wsgi:app
 FLASK        ?= FLASK_APP=$(FLASK_APP) $(PYTHON) -m flask
+else ifneq ($(wildcard docker-compose.p6b.yml),)
+PYTEST       ?= $(COMPOSE_P6B) run --rm test pytest
+RUFF         ?= $(COMPOSE_P6B) run --rm --no-deps test ruff
+FLAKE8       ?= $(COMPOSE_P6B) run --rm --no-deps test flake8
+BLACK        ?= $(COMPOSE_P6B) run --rm --no-deps test black
+FLASK        ?= $(COMPOSE_P6B) run --rm test flask
+else
+PYTEST       ?= $(PYTHON) -m pytest
+RUFF         ?= $(PYTHON) -m ruff
+FLAKE8       ?= $(PYTHON) -m flake8
+BLACK        ?= $(PYTHON) -m black
+FLASK        ?= FLASK_APP=$(FLASK_APP) $(PYTHON) -m flask
+endif
 
-COMPOSE      ?= docker compose
-COMPOSE_TEST ?= docker compose -f docker-compose.test.yml
-COMPOSE_PROD ?= docker compose -f docker-compose.prod.yml
+PRE_COMMIT   ?= $(shell command -v pre-commit 2>/dev/null || echo "$(PYTHON) -m pre_commit")
+FLASK_APP    ?= wsgi:app
 
 # Targets that should work both locally and inside Docker
 .PHONY: help setup install hooks hooks-run \
