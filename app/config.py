@@ -66,11 +66,18 @@ class TestingConfig(BaseConfig):
     TESTING = True
     DEBUG = True
     FLASK_ENV = "testing"
-    SQLALCHEMY_DATABASE_URI = os.environ.get("DATABASE_URL", "sqlite:///:memory:")
-    SQLALCHEMY_ENGINE_OPTIONS = {
-        "poolclass": __import__("sqlalchemy.pool", fromlist=["StaticPool"]).StaticPool,
-        "connect_args": {"check_same_thread": False},
-    }
+    _test_db_url = os.environ.get("DATABASE_URL", "sqlite:///:memory:")
+    if _test_db_url and _test_db_url.startswith("postgres://"):
+        _test_db_url = _test_db_url.replace("postgres://", "postgresql://", 1)
+    SQLALCHEMY_DATABASE_URI = _test_db_url
+    SQLALCHEMY_ENGINE_OPTIONS = (
+        {
+            "poolclass": __import__("sqlalchemy.pool", fromlist=["StaticPool"]).StaticPool,
+            "connect_args": {"check_same_thread": False},
+        }
+        if _test_db_url.startswith("sqlite")
+        else {}
+    )
     WTF_CSRF_ENABLED = False
     MAIL_SUPPRESS_SEND = True
     PRIVATE_UPLOAD_FOLDER = os.environ.get("PRIVATE_UPLOAD_FOLDER", "instance/test_private_uploads")

@@ -177,6 +177,8 @@ def test_members_api_never_exposes_private_fields(client, search_seed_data):
 
 
 def test_sqlite_python_filter_path_used(app):
+    if db.engine.dialect.name != "sqlite":
+        pytest.skip("SQLite-only test; skipped when running against non-SQLite database")
     assert db.engine.dialect.name == "sqlite"
 
 
