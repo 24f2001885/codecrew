@@ -1,0 +1,48 @@
+# Offline test stack: the internal network has no outbound access.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: cc
+      POSTGRES_PASSWORD: cc
+      POSTGRES_DB: cc_test
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cc -d cc_test"]
+      interval: 2s
+      retries: 30
+
+  valkey:
+    image: valkey/valkey:8-alpine
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 2s
+      retries: 30
+
+  test:
+    build:
+      context: .
+      dockerfile: Dockerfile.p6b
+    volumes:
+      - ".:/src"
+    depends_on:
+      db:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
+    environment:
+      FLASK_APP: wsgi:app
+      FLASK_ENV: testing
+      SECRET_KEY: test-only-secret-key
+      WTF_CSRF_SECRET_KEY: test-only-csrf-key
+      DATABASE_URL: postgresql://cc:cc@db:5432/cc_test
+      TEST_DATABASE_URL: postgresql://cc:cc@db:5432/cc_test
+      REDIS_URL: redis://valkey:6379/0
+      MAIL_SUPPRESS_SEND: "true"
+      SESSION_COOKIE_SECURE: "false"
+      PYTHONDONTWRITEBYTECODE: "1"
+
+networks:
+  default:
+    internal: true

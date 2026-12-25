@@ -1,0 +1,113 @@
+# CodeCrews P6B Offline Docker Tooling Makefile
+# Uses repository configs: pyproject.toml (ruff, black) and .flake8 (flake8).
+
+DC      = docker compose -f docker-compose.p6b.yml
+RUN     = $(DC) run --rm test
+PYTEST  = pytest -q -p no:cacheprovider
+
+FILES     ?=
+NEW_FILES ?=
+MOD_FILES ?=
+FILE      ?=
+
+.PHONY: help build lint-ci ruff flake8 black-check format-check lint fix format \
+        test-file test-collect test-existing test test-cov test-authz test-money \
+        migrate-check down
+
+help:
+	@echo "P6B Offline Docker Targets:"
+	@echo "  build          Build P6B test Docker image"
+	@echo "  lint-ci        Blocking fatal Ruff checks (E9,F63,F7,F82) on FILES"
+	@echo "  ruff           Run Ruff check on FILES (default: .)"
+	@echo "  flake8         Run Flake8 check on FILES (default: .)"
+	@echo "  black-check    Check Black formatting on FILES (default: .)"
+	@echo "  format-check   Check Ruff format + Black on FILES (default: .)"
+	@echo "  lint           Strict Ruff/Flake8/Black on NEW_FILES, advisory on MOD_FILES"
+	@echo "  fix            Auto-fix Ruff issues + format with Ruff & Black on FILES"
+	@echo "  format         Format FILES with Ruff format and Black"
+	@echo "  test-file      Run single pytest file (FILE=tests/p6b/test_...py)"
+	@echo "  test-collect   Collect-only check for FILE"
+	@echo "  test-existing  Run all tests ignoring tests/p6b"
+	@echo "  test           Run full pytest suite offline against Postgres + Valkey"
+	@echo "  test-cov       Run pytest with coverage report for app/"
+	@echo "  test-authz     Run authorisation matrix & role-guard tests"
+	@echo "  test-money     Run money/payment tests"
+	@echo "  migrate-check  Upgrade empty DB, verify 1 head, test downgrade/upgrade"
+	@echo "  down           Stop containers and remove volumes"
+
+build:
+	$(DC) build test
+
+lint-ci:
+	$(if $(strip $(FILES)),$(RUN) ruff check --no-cache --select=E9,F63,F7,F82 $(FILES),@echo "No changed Python files for lint-ci")
+
+ruff:
+	$(RUN) ruff check --no-cache $(if $(strip $(FILES)),$(FILES),.)
+
+flake8:
+	$(RUN) flake8 $(if $(strip $(FILES)),$(FILES),.)
+
+black-check:
+	$(RUN) black --check $(if $(strip $(FILES)),$(FILES),.)
+
+format-check:
+	$(RUN) sh -c 'ruff format --check --no-cache $(if $(strip $(FILES)),$(FILES),.) && black --check $(if $(strip $(FILES)),$(FILES),.)'
+
+lint:
+	@if [ -n "$(strip $(NEW_FILES))" ]; then \
+		echo "--> Strict checks (Ruff + Flake8 + Ruff-Format + Black) on NEW files:"; \
+		$(RUN) sh -c 'ruff check --no-cache $(NEW_FILES) && flake8 $(NEW_FILES) && ruff format --check --no-cache $(NEW_FILES) && black --check $(NEW_FILES)'; \
+	else \
+		echo "--> No newly created Python files for strict lint."; \
+	fi
+	@if [ -n "$(strip $(MOD_FILES))" ]; then \
+		echo "--> Advisory full style report on MODIFIED existing files:"; \
+		$(RUN) sh -c 'ruff check --no-cache $(MOD_FILES) || true; flake8 $(MOD_FILES) || true; black --check $(MOD_FILES) || true'; \
+	fi
+
+fix:
+	$(RUN) sh -c 'ruff check --fix --no-cache $(if $(strip $(FILES)),$(FILES),.) && ruff format --no-cache $(if $(strip $(FILES)),$(FILES),.) && black $(if $(strip $(FILES)),$(FILES),.)'
+
+format:
+	$(RUN) sh -c 'ruff format --no-cache $(if $(strip $(FILES)),$(FILES),.) && black $(if $(strip $(FILES)),$(FILES),.)'
+
+test-file:
+	@test -n "$(strip $(FILE))" || (echo "Usage: make -f Makefile.p6b test-file FILE=tests/p6b/test_file.py" && exit 1)
+	$(RUN) $(PYTEST) $(FILE)
+
+test-collect:
+	@test -n "$(strip $(FILE))" || (echo "Usage: make -f Makefile.p6b test-collect FILE=tests/p6b/test_file.py" && exit 1)
+	$(RUN) $(PYTEST) --collect-only $(FILE)
+
+test-existing:
+	$(RUN) $(PYTEST) tests --ignore=tests/p6b
+
+test:
+	$(RUN) $(PYTEST) tests
+
+test-cov:
+	$(RUN) pytest -q -p no:cacheprovider --cov=app --cov-report=term-missing tests
+
+test-authz:
+	$(RUN) sh -c 'if [ -d tests/authz ]; then $(PYTEST) tests/authz; else $(PYTEST) tests/test_authorization_matrix.py tests/test_role_guards.py tests/test_access_grants.py; fi'
+
+test-money:
+	$(RUN) sh -c 'if [ -d tests/money ]; then $(PYTEST) tests/money; else $(PYTEST) tests/test_escrow_payments.py; fi'
+
+migrate-check:
+	$(DC) down -v
+	$(RUN) sh -c ' \
+		if [ ! -d migrations/versions ] || [ -z "$$(ls -A migrations/versions 2>/dev/null)" ]; then \
+			echo "No Alembic migration revisions yet — skipping migrate-check."; \
+			exit 0; \
+		fi; \
+		flask db upgrade && \
+		HEADS=$$(flask db heads | grep -c "(head)" || true) && \
+		echo "Alembic head count: $$HEADS" && \
+		test "$$HEADS" -eq 1 && \
+		flask db downgrade -1 && \
+		flask db upgrade \
+	'
+
+down:
+	$(DC) down -v
