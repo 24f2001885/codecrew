@@ -40,7 +40,7 @@ def save_private(file_storage, subfolder: str, allowed_extensions: set) -> str:
     file_size = file_storage.tell()
     file_storage.seek(0)
 
-    max_bytes = current_app.config.get("MAX_CONTENT_LENGTH", 5 * 1024 * 1024)
+    max_bytes = current_app.config.get("MAX_FILE_BYTES", 5 * 1024 * 1024)
     if file_size > max_bytes:
         raise UploadError(f"File size ({file_size} bytes) exceeds maximum limit ({max_bytes} bytes).")
 
