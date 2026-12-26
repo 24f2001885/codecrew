@@ -342,8 +342,9 @@ mk() {
 }
 
 base_ref() {
-  if have_ref refs/tags/v1-core; then echo "v1-core"
+  if have_ref refs/remotes/origin/"$PHASE"; then echo "origin/$PHASE"
   elif have_ref refs/remotes/origin/"$MAIN_BRANCH"; then echo "origin/$MAIN_BRANCH"
+  elif have_ref refs/tags/v1-core; then echo "v1-core"
   else echo "HEAD"
   fi
 }

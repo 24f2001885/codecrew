@@ -5,7 +5,10 @@
 
 .DEFAULT_GOAL := help
 
-PYTHON       ?= $(shell command -v python3 2>/dev/null || command -v python 2>/dev/null || echo python3)
+VENV_DIR     ?= .venv
+VENV_PYTHON  := $(if $(wildcard $(VENV_DIR)/Scripts/python.exe),$(VENV_DIR)/Scripts/python.exe,$(VENV_DIR)/bin/python)
+HOST_PYTHON  := $(shell command -v python3.12 2>/dev/null || command -v python3.13 2>/dev/null || command -v python3 2>/dev/null || command -v python 2>/dev/null || echo python3)
+PYTHON       ?= $(if $(wildcard $(VENV_PYTHON)),$(VENV_PYTHON),$(HOST_PYTHON))
 COMPOSE      ?= docker compose
 COMPOSE_TEST ?= docker compose -f docker-compose.test.yml
 COMPOSE_PROD ?= docker compose -f docker-compose.prod.yml
@@ -56,8 +59,32 @@ help: ## Show this help message with all v2.5 shortcuts
 setup: ## Copy .env.example to .env if missing (TDR v2.5 §13)
 	@if [ ! -f .env ]; then cp .env.example .env && echo "Created .env from .env.example"; else echo ".env already exists"; fi
 
-install: ## Install Python dependencies (includes ruff, black, flake8, pre-commit, pytest)
-	$(PYTHON) -m pip install -r requirements.txt
+install: ## Install Python dependencies into .venv (avoids PEP 668 system-Python errors)
+	@if [ ! -d "$(VENV_DIR)" ]; then \
+		echo "Creating virtual environment in $(VENV_DIR) using $(HOST_PYTHON)..."; \
+		$(HOST_PYTHON) -m venv "$(VENV_DIR)"; \
+	elif [ -L "$(VENV_DIR)/bin/python3" ]; then \
+		VENV_VER=$$(basename "$$(ls -d $(VENV_DIR)/lib/python3.* 2>/dev/null | head -n 1)"); \
+		if [ -n "$$VENV_VER" ] && command -v "$$VENV_VER" >/dev/null 2>&1; then \
+			PY_CUR=$$($(VENV_DIR)/bin/python3 -c 'import sys; print(f"python{sys.version_info[0]}.{sys.version_info[1]}")' 2>/dev/null || true); \
+			if [ "$$PY_CUR" != "$$VENV_VER" ]; then \
+				echo "Repairing $(VENV_DIR)/bin/python3 -> $$(command -v $$VENV_VER)"; \
+				ln -sf "$$(command -v $$VENV_VER)" "$(VENV_DIR)/bin/python3"; \
+			fi; \
+		fi; \
+	fi
+	@if [ -x "$(VENV_DIR)/Scripts/python.exe" ]; then \
+		PY="$(VENV_DIR)/Scripts/python.exe"; \
+	else \
+		PY="$(VENV_DIR)/bin/python"; \
+	fi; \
+	if "$$PY" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 13) else 1)'; then \
+		echo "Python 3.13+ detected: using psycopg2-binary>=2.9.10 wheel alongside requirements.txt"; \
+		"$$PY" -m pip install "psycopg2-binary>=2.9.10" && \
+		grep -v '^psycopg2-binary==' requirements.txt | "$$PY" -m pip install -r /dev/stdin; \
+	else \
+		"$$PY" -m pip install -r requirements.txt; \
+	fi
 
 hooks: ## Install pre-commit git hooks (TDR v2.5 §1)
 	$(PRE_COMMIT) install

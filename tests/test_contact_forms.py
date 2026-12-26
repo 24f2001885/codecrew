@@ -1,7 +1,8 @@
 import pytest
-from app.models.group import Group
-from app.models.contact_message import ContactMessage
+
 from app.extensions import db, mail
+from app.models.contact_message import ContactMessage
+from app.models.group import Group
 
 
 @pytest.fixture
@@ -160,8 +161,10 @@ def test_mark_read_and_delete_via_post_only(logged_in_client, app, contact_group
 
 
 def test_message_always_has_group_id(app):
+    from sqlalchemy.exc import IntegrityError
+
     with app.app_context():
-        with pytest.raises(Exception):
+        with pytest.raises(IntegrityError):
             m = ContactMessage(
                 group_id=None,
                 name="Orphan",

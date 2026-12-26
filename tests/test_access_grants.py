@@ -1,12 +1,12 @@
 from datetime import datetime, timedelta, timezone
+
 from app.extensions import db
+from app.models.coder_user import CoderUser
 from app.models.project_request import ProjectRequest
 from app.models.request_access_grant import RequestAccessGrant
-from app.models.coder_user import CoderUser
 from app.services.access import (
-    serialize_request_for_coder,
-    get_granted_request_or_404,
     active_grants_query,
+    serialize_request_for_coder,
 )
 
 
@@ -41,7 +41,6 @@ def test_grant_scope_sentinel_privacy_check(app, admin_user, coder_user):
         db.session.add(grant_brief)
         db.session.commit()
 
-        coder = db.session.get(CoderUser, coder_user.id)
         serialized = serialize_request_for_coder(req, grant_brief)
 
         # In brief_only: name, email, company must be None
