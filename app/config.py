@@ -42,7 +42,7 @@ class BaseConfig:
 
     # Maximum overall request size: currently 5 MB.
     # Increase to 25 MB only after per-file validation is implemented.
-    MAX_CONTENT_LENGTH = int(os.environ.get("MAX_CONTENT_LENGTH", 5242880))
+    MAX_CONTENT_LENGTH = int(os.environ.get("MAX_CONTENT_LENGTH", 25 * 1024 * 1024))
 
 
     # Session & Security
