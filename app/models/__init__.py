@@ -19,6 +19,10 @@ from app.models.project_milestone import ProjectMilestone
 from app.models.squad_review import SquadReview
 from app.models.app_notification import AppNotification
 from app.models.project_payment import ProjectPayment
+from app.models.user import User
+from app.models.user_role import UserRole
+from app.models.profiles import BuyerProfile, CoderProfile, StudentProfile
+from app.models.auth_token import AuthToken
 
 __all__ = [
     "AdminUser",
@@ -42,5 +46,11 @@ __all__ = [
     "SquadReview",
     "AppNotification",
     "ProjectPayment",
+    "User",
+    "UserRole",
+    "BuyerProfile",
+    "CoderProfile",
+    "StudentProfile",
+    "AuthToken",
 ]
 

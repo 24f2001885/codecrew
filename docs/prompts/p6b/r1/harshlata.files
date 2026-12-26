@@ -1,0 +1,8 @@
+CREATE  app/models/user.py
+CREATE  app/models/user_role.py
+CREATE  app/models/profiles.py
+CREATE  app/models/auth_token.py
+MODIFY  app/models/audit_log.py   (instructions: docs/prompts/p6b/r1/app/models/audit_log.py.prompt.md)
+MODIFY  app/models/__init__.py   (instructions: docs/prompts/p6b/r1/app/models/__init__.py.prompt.md)
+CREATE  app/services/auth.py
+CREATE  tests/p6b/test_harshlata_r1.py
