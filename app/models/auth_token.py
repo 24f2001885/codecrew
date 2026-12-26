@@ -1,12 +1,15 @@
 
 """Secure, single-use authentication token model."""
 
+import logging
 import uuid
 from datetime import datetime, timezone
 
 from sqlalchemy import CheckConstraint
 
 from app.extensions import db
+
+logger = logging.getLogger(__name__)
 
 
 class AuthToken(db.Model):

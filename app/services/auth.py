@@ -22,7 +22,6 @@ from datetime import datetime, timedelta, timezone
 
 from flask import current_app
 from sqlalchemy import func
-from werkzeug.security import check_password_hash
 
 from app.extensions import db
 from app.models.user import User
