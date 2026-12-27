@@ -10,3 +10,195 @@ Log each failure with context. Never log passwords, tokens or file contents.
 OFFLINE DOCKER TEST CASES: cover the behaviour above in your P6B test file.
 No network calls. Mail stays suppressed. Keep all existing tests passing.
 #}
+
+{# ==========================================
+   CodeCrews UI Macros
+   P6B Round 1 - Aayush
+   ========================================== #}
+
+
+{# 1. STATUS BADGE MACRO #}
+
+{% macro status_badge(status, color='secondary', icon='') %}
+
+    {% set colors = {
+        'featured': '#ffbd39',
+        'published': '#a0f669',
+        'active': '#a0f669',
+        'pending': '#ffc107',
+        'draft': '#ffc107',
+        'new': '#17a2b8',
+        'in review': '#ffc107',
+        'contacted': '#a0f669',
+        'closed': '#6c757d',
+        'invited': '#17a2b8',
+        'revoked': '#dc3545',
+        'expired': '#6c757d',
+        'approved': '#a0f669',
+        'rejected': '#6c757d',
+        'converted': '#17a2b8',
+        'failed': '#dc3545',
+        'sent': '#6c757d',
+        'interested': '#a0f669',
+        'brief only': '#6c757d',
+        'brief + contact': '#ffbd39'
+    } %}
+
+    {% set badge_color = colors.get(status|lower, color) %}
+
+    <span class="cc-status-badge"
+          style="background-color: {{ badge_color }};
+                 color: #212529;
+                 padding: 5px 10px;
+                 border-radius: 5px;
+                 display: inline-block;
+                 font-size: 12px;
+                 font-weight: 600;">
+
+        {% if icon %}
+            <span aria-hidden="true">{{ icon }}</span>
+        {% endif %}
+
+        {{ status|title }}
+
+    </span>
+
+{% endmacro %}
+
+
+
+{# 2. FORM FIELD MACRO #}
+
+{% macro form_field(
+    field_id,
+    label,
+    name=None,
+    type='text',
+    value='',
+    placeholder='',
+    required=false,
+    help_text='',
+    error=''
+) %}
+
+    <div class="form-group">
+
+        <label for="{{ field_id }}"
+               class="font-weight-bold text-dark">
+
+            {{ label }}
+
+            {% if required %}
+                <span class="text-danger" aria-hidden="true">*</span>
+            {% endif %}
+
+        </label>
+
+        {% if type == 'textarea' %}
+
+            <textarea
+                id="{{ field_id }}"
+                name="{{ name or field_id }}"
+                class="form-control"
+                placeholder="{{ placeholder }}"
+                {% if required %}required{% endif %}
+                {% if error %}aria-invalid="true"{% endif %}
+            >{{ value }}</textarea>
+
+        {% else %}
+
+            <input
+                type="{{ type }}"
+                id="{{ field_id }}"
+                name="{{ name or field_id }}"
+                value="{{ value }}"
+                class="form-control"
+                placeholder="{{ placeholder }}"
+                {% if required %}required{% endif %}
+                {% if error %}aria-invalid="true"{% endif %}
+            >
+
+        {% endif %}
+
+        {% if help_text %}
+
+            <small class="form-text text-muted">
+                {{ help_text }}
+            </small>
+
+        {% endif %}
+
+        {% if error %}
+
+            <small class="text-danger"
+                   role="alert">
+                {{ error }}
+            </small>
+
+        {% endif %}
+
+    </div>
+
+{% endmacro %}
+
+
+
+{# 3. EMPTY STATE MACRO #}
+
+{% macro empty_state(
+    title='No Data Found',
+    message='There is no information available right now.',
+    icon='📭'
+) %}
+
+    <div class="cc-empty-state text-center py-5">
+
+        <div style="font-size: 40px;"
+             aria-hidden="true">
+
+            {{ icon }}
+
+        </div>
+
+        <h5 class="font-weight-bold text-white mt-3">
+
+            {{ title }}
+
+        </h5>
+
+        <p class="text-muted">
+
+            {{ message }}
+
+        </p>
+
+    </div>
+
+{% endmacro %}
+
+
+
+{# 4. PRIVATE NOTE MACRO #}
+
+{% macro private_note(message='This information is private.') %}
+
+    <div class="cc-private-note"
+         role="note"
+         style="
+            background: #1a1a1a;
+            color: #999999;
+            padding: 15px;
+            border-left: 4px solid #6c757d;
+            border-radius: 5px;
+            margin: 15px 0;
+         ">
+
+        <span aria-hidden="true">🔒</span>
+
+        <span>
+            {{ message }}
+        </span>
+
+    </div>
+
+{% endmacro %}
