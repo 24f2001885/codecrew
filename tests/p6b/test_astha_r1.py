@@ -28,6 +28,7 @@ def make_pdf(content):
 # Upload-size tests
 # ---------------------------------------------------------
 
+
 @pytest.mark.parametrize("private", [False, True], ids=["public", "private"])
 def test_upload_accepts_file_at_size_limit(app, tmp_path, private):
     app.config["MAX_FILE_BYTES"] = 6
@@ -38,17 +39,11 @@ def test_upload_accepts_file_at_size_limit(app, tmp_path, private):
 
     with app.app_context():
         if private:
-            stored_name = save_private(
-                uploaded_file, "requests", {".pdf"}
-            )
+            stored_name = save_private(uploaded_file, "requests", {".pdf"})
             saved_path = tmp_path / "private" / "requests" / stored_name
         else:
-            relative_path = save_upload(
-                uploaded_file, "resumes", "pdf"
-            )
-            saved_path = (
-                tmp_path / "public" / "resumes" / Path(relative_path).name
-            )
+            relative_path = save_upload(uploaded_file, "resumes", "pdf")
+            saved_path = tmp_path / "public" / "resumes" / Path(relative_path).name
 
     assert saved_path.is_file()
 
@@ -64,13 +59,9 @@ def test_upload_rejects_file_over_size_limit(app, tmp_path, private):
     with app.app_context():
         with pytest.raises(UploadError):
             if private:
-                save_private(
-                    uploaded_file, "requests", {".pdf"}
-                )
+                save_private(uploaded_file, "requests", {".pdf"})
             else:
-                save_upload(
-                    uploaded_file, "resumes", "pdf"
-                )
+                save_upload(uploaded_file, "resumes", "pdf")
 
 
 def test_upload_configuration_limits(app):
@@ -82,9 +73,8 @@ def test_upload_configuration_limits(app):
 # Background queue tests
 # ---------------------------------------------------------
 
-def test_get_queue_does_not_connect_to_redis_in_testing(
-    app, monkeypatch
-):
+
+def test_get_queue_does_not_connect_to_redis_in_testing(app, monkeypatch):
     def unexpected_connection(*args, **kwargs):
         pytest.fail("Redis must not be contacted during testing.")
 
@@ -159,6 +149,7 @@ def test_enqueue_configures_three_retries(app, monkeypatch):
 # Background mail tests
 # ---------------------------------------------------------
 
+
 def test_send_mail_job_success(app, monkeypatch):
     calls = []
 
@@ -203,6 +194,7 @@ def test_send_mail_job_failure_raises_exception(app, monkeypatch):
 # ---------------------------------------------------------
 # Fake scanner tests
 # ---------------------------------------------------------
+
 
 def test_fake_scanner_returns_clean(app, tmp_path):
     test_file = tmp_path / "clean.pdf"
@@ -251,6 +243,7 @@ def test_scanner_rejects_missing_file(app, tmp_path):
 # Mocked ClamAV protocol tests
 # ---------------------------------------------------------
 
+
 @pytest.mark.parametrize(
     ("response", "expected"),
     [
@@ -258,9 +251,7 @@ def test_scanner_rejects_missing_file(app, tmp_path):
         (b"stream: Test-Malware FOUND\n", "infected"),
     ],
 )
-def test_clamav_protocol_response(
-    app, tmp_path, monkeypatch, response, expected
-):
+def test_clamav_protocol_response(app, tmp_path, monkeypatch, response, expected):
     test_file = tmp_path / "sample.pdf"
     file_content = b"%PDF-test-content"
     test_file.write_bytes(file_content)
@@ -304,16 +295,12 @@ def test_clamav_protocol_response(
 
     # Verify ClamAV command and file-transfer framing.
     assert fake_socket.sent_data[0] == b"nINSTREAM\n"
-    assert fake_socket.sent_data[1] == struct.pack(
-        "!I", len(file_content)
-    )
+    assert fake_socket.sent_data[1] == struct.pack("!I", len(file_content))
     assert fake_socket.sent_data[2] == file_content
     assert fake_socket.sent_data[-1] == struct.pack("!I", 0)
 
 
-def test_clamav_invalid_response_raises_error(
-    app, tmp_path, monkeypatch
-):
+def test_clamav_invalid_response_raises_error(app, tmp_path, monkeypatch):
     test_file = tmp_path / "sample.pdf"
     test_file.write_bytes(b"%PDF-test")
 

@@ -21,9 +21,7 @@ def _fake_scan():
     Testing defaults to clean. Tests can set CLAMAV_FAKE_RESULT
     to 'infected' to simulate a detected threat.
     """
-    result = str(
-        current_app.config.get("CLAMAV_FAKE_RESULT", "clean")
-    ).lower()
+    result = str(current_app.config.get("CLAMAV_FAKE_RESULT", "clean")).lower()
 
     if result not in {"clean", "infected"}:
         raise ValueError("Invalid fake scanner result.")
@@ -75,9 +73,7 @@ def _clamav_scan(file_path):
     if " FOUND" in result:
         return "infected"
 
-    raise RuntimeError(
-        "ClamAV returned an empty, invalid or error response."
-    )
+    raise RuntimeError("ClamAV returned an empty, invalid or error response.")
 
 
 def scan(path):
