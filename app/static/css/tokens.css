@@ -1,0 +1,14 @@
+/* P6B-SEED-UNIMPLEMENTED
+PROMPT FOR LLM IMPLEMENTATION
+File: app/static/css/tokens.css   (owner: aayush, phase P6B round 1)
+
+CSS variables: amber #ffbd39, green #a0f669, loader #F96D00, background #000,
+body #999, light text #212529, sidebar #111, spacing 4/8/12/16/24/32/48.
+Dark text on amber and green fills.
+
+DEBUGGING: add a module logger (or a clear flash/console message in templates).
+Log each failure with context. Never log passwords, tokens or file contents.
+
+OFFLINE DOCKER TEST CASES: cover the behaviour above in your P6B test file.
+No network calls. Mail stays suppressed. Keep all existing tests passing.
+*/
