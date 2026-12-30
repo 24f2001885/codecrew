@@ -60,7 +60,7 @@ def save_upload(file_storage, subfolder, kind):
     size = file_storage.tell()
     file_storage.seek(0)
 
-    max_bytes = current_app.config.get("MAX_CONTENT_LENGTH", 5242880)
+    max_bytes = current_app.config.get("MAX_FILE_BYTES", 5 * 1024 * 1024)
     if size > max_bytes:
         raise UploadError(f"File exceeds maximum allowed size of {max_bytes // (1024 * 1024)} MB.")
 

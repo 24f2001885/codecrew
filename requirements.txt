@@ -18,3 +18,8 @@ black==24.8.0
 flake8==7.1.1
 ruff==0.7.2
 pre-commit==4.0.1
+redis==5.2.1
+rq==2.1.0
+rq-scheduler==0.14.0
+pyotp==2.12.5
+cryptography==51.0.1
