@@ -1,18 +1,3 @@
-# P6B-SEED-UNIMPLEMENTED
-# PROMPT FOR LLM IMPLEMENTATION
-# File: app/models/user.py   (owner: harshlata, phase P6B round 1)
-#
-# Table users: id String(36), email unique on lower(), username unique, display_name,
-# password_hash nullable, status (invited|unverified|active|suspended|closed),
-# email_verified_at, age_confirmed_at, session_version default 1,
-# totp_secret_encrypted, last_login_at, created_at, updated_at.
-#
-# DEBUGGING: add a module logger (or a clear flash/console message in templates).
-# Log each failure with context. Never log passwords, tokens or file contents.
-#
-# OFFLINE DOCKER TEST CASES: cover the behaviour above in your P6B test file.
-# No network calls. Mail stays suppressed. Keep all existing tests passing.
-
 """Core user account model for the P6B identity system."""
 
 import logging
@@ -132,9 +117,7 @@ class User(UserMixin, db.Model):
 
     def check_password(self, password):
         return bool(
-            self.password_hash
-            and isinstance(password, str)
-            and check_password_hash(self.password_hash, password)
+            self.password_hash and isinstance(password, str) and check_password_hash(self.password_hash, password)
         )
 
     def get_id(self):

@@ -1,16 +1,3 @@
-# P6B-SEED-UNIMPLEMENTED
-# PROMPT FOR LLM IMPLEMENTATION
-# File: app/models/user_role.py   (owner: harshlata, phase P6B round 1)
-#
-# Table user_roles: user_id FK users, role (buyer|coder|student|admin) with CHECK,
-# unique(user_id, role), partial unique(role) where role='admin'.
-#
-# DEBUGGING: add a module logger (or a clear flash/console message in templates).
-# Log each failure with context. Never log passwords, tokens or file contents.
-#
-# OFFLINE DOCKER TEST CASES: cover the behaviour above in your P6B test file.
-# No network calls. Mail stays suppressed. Keep all existing tests passing.
-
 """User role model for the P6B identity system."""
 
 import logging

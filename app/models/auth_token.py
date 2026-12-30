@@ -1,4 +1,3 @@
-
 """Secure, single-use authentication token model."""
 
 import logging
@@ -82,7 +81,4 @@ class AuthToken(db.Model):
         return expiry <= now
 
     def __repr__(self):
-        return (
-            f"<AuthToken user_id={self.user_id!r} "
-            f"purpose={self.purpose!r} used={self.is_used}>"
-        )
+        return f"<AuthToken user_id={self.user_id!r} " f"purpose={self.purpose!r} used={self.is_used}>"

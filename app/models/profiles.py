@@ -1,15 +1,3 @@
-# P6B-SEED-UNIMPLEMENTED
-# PROMPT FOR LLM IMPLEMENTATION
-# File: app/models/profiles.py   (owner: harshlata, phase P6B round 1)
-#
-# buyer_profiles, coder_profiles, student_profiles, each one-to-one with users (TDR 4.1).
-#
-# DEBUGGING: add a module logger (or a clear flash/console message in templates).
-# Log each failure with context. Never log passwords, tokens or file contents.
-#
-# OFFLINE DOCKER TEST CASES: cover the behaviour above in your P6B test file.
-# No network calls. Mail stays suppressed. Keep all existing tests passing.
-
 """One-to-one profile models for buyer, coder and student users."""
 
 import logging

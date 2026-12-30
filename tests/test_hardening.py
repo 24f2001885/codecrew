@@ -80,8 +80,8 @@ def test_public_form_rate_limits_hold(app):
 
 
 def test_oversized_request_returns_friendly_redirect(app, client):
-    # 5.5 MB payload exceeding the 5 MB MAX_CONTENT_LENGTH limit
-    huge_data = b"A" * (5 * 1024 * 1024 + 500 * 1024)
+    # 26 MB payload exceeding the 25 MB MAX_CONTENT_LENGTH limit
+    huge_data = b"A" * (26 * 1024 * 1024)
     resp = client.post(
         "/request-project",
         data={"attachment": (io.BytesIO(huge_data), "huge_test_doc.pdf")},
@@ -90,7 +90,7 @@ def test_oversized_request_returns_friendly_redirect(app, client):
     assert resp.status_code == 302
     redirect_target = resp.headers.get("Location")
     follow_resp = client.get(redirect_target)
-    assert b"That file is larger than 5 MB." in follow_resp.data
+    assert b"That upload request exceeds 25 MB." in follow_resp.data
 
 
 def test_disguised_upload_rejected_on_every_upload_endpoint(app, logged_in_client):

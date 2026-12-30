@@ -1,16 +1,3 @@
-# P6B-SEED-UNIMPLEMENTED
-# PROMPT FOR LLM IMPLEMENTATION
-# File: tests/p6b/test_harshlata_r1.py   (owner: harshlata, phase P6B round 1)
-#
-# Test models, constraints (second admin fails, duplicate email fails), token single
-# use and expiry, and register/authenticate. Use fixtures from tests/conftest.py.
-#
-# DEBUGGING: add a module logger (or a clear flash/console message in templates).
-# Log each failure with context. Never log passwords, tokens or file contents.
-#
-# OFFLINE DOCKER TEST CASES: cover the behaviour above in your P6B test file.
-# No network calls. Mail stays suppressed. Keep all existing tests passing.
-
 """Tests for Harshlata's P6B Round 1 implementation."""
 
 import logging
@@ -18,12 +5,13 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 from sqlalchemy.exc import IntegrityError
-from app.models.audit_log import AuditLog
+
 from app.extensions import db
+from app.models.audit_log import AuditLog
+from app.models.auth_token import AuthToken
+from app.models.profiles import BuyerProfile, CoderProfile, StudentProfile
 from app.models.user import User
 from app.models.user_role import UserRole
-from app.models.profiles import BuyerProfile, CoderProfile, StudentProfile
-from app.models.auth_token import AuthToken
 from app.services.auth import (
     AuthError,
     authenticate,
@@ -32,10 +20,13 @@ from app.services.auth import (
     register,
     verify_email,
 )
+
+
 @pytest.fixture(autouse=True)
 def _use_app_context(app):
     """Use the existing app fixture and its database context."""
     yield
+
 
 logger = logging.getLogger(__name__)
 
@@ -153,14 +144,10 @@ def test_second_admin_role_is_rejected():
         username="admin2",
     )
 
-    db.session.add(
-        UserRole(user_id=first_user.id, role="admin")
-    )
+    db.session.add(UserRole(user_id=first_user.id, role="admin"))
     db.session.commit()
 
-    db.session.add(
-        UserRole(user_id=second_user.id, role="admin")
-    )
+    db.session.add(UserRole(user_id=second_user.id, role="admin"))
 
     with pytest.raises(IntegrityError):
         db.session.commit()
@@ -290,6 +277,7 @@ def test_token_purpose_is_validated():
 
     with pytest.raises(AuthError):
         issue_token(user, "invalid-purpose")
+
 
 def test_audit_log_can_be_created():
     """Verify that audit log records can be created and retrieved."""

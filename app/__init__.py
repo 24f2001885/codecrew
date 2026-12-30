@@ -90,7 +90,8 @@ def create_app(config_name=None):
     # Error handler for 413 (Request too large)
     @flask_app.errorhandler(413)
     def request_entity_too_large(error):
-        flash("That file is larger than 5 MB.", "danger")
+        max_mb = flask_app.config.get("MAX_CONTENT_LENGTH", 25 * 1024 * 1024) // (1024 * 1024)
+        flash(f"That upload request exceeds {max_mb} MB.", "danger")
         referrer = request.referrer
         if referrer and referrer != request.url:
             return redirect(referrer)

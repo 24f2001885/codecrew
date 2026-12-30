@@ -1,17 +1,3 @@
-# P6B-SEED-UNIMPLEMENTED
-# PROMPT FOR LLM IMPLEMENTATION
-# File: app/services/auth.py   (owner: harshlata, phase P6B round 1)
-#
-# register(), verify_email(), authenticate(), issue_token(), consume_token().
-# Tokens: 32 random bytes, stored hashed, single use. 18+ declaration required.
-# No route is switched over in this round.
-#
-# DEBUGGING: add a module logger (or a clear flash/console message in templates).
-# Log each failure with context. Never log passwords, tokens or file contents.
-#
-# OFFLINE DOCKER TEST CASES: cover the behaviour above in your P6B test file.
-# No network calls. Mail stays suppressed. Keep all existing tests passing.
-
 """Authentication services for the P6B identity system."""
 
 import base64
@@ -24,9 +10,9 @@ from flask import current_app
 from sqlalchemy import func
 
 from app.extensions import db
+from app.models.auth_token import AuthToken
 from app.models.user import User
 from app.models.user_role import UserRole
-from app.models.auth_token import AuthToken
 
 logger = logging.getLogger(__name__)
 
@@ -97,8 +83,7 @@ def register(
         raise AuthError("One or more requested roles are not allowed.")
 
     existing_user = User.query.filter(
-        (func.lower(User.email) == email)
-        | (func.lower(User.username) == username.lower())
+        (func.lower(User.email) == email) | (func.lower(User.username) == username.lower())
     ).first()
 
     if existing_user:
@@ -145,11 +130,7 @@ def issue_token(user, purpose, expires_in=None):
     if user is None or not user.id:
         raise AuthError("A saved user is required.")
 
-    lifetime = (
-        int(expires_in)
-        if expires_in is not None
-        else _token_lifetime(purpose)
-    )
+    lifetime = int(expires_in) if expires_in is not None else _token_lifetime(purpose)
 
     if lifetime <= 0:
         raise AuthError("Token lifetime must be positive.")
@@ -259,8 +240,7 @@ def authenticate(identifier, password):
     normalized_identifier = identifier.strip().lower()
 
     user = User.query.filter(
-        (func.lower(User.email) == normalized_identifier)
-        | (func.lower(User.username) == normalized_identifier)
+        (func.lower(User.email) == normalized_identifier) | (func.lower(User.username) == normalized_identifier)
     ).first()
 
     if user is None or not user.check_password(password):
@@ -269,8 +249,7 @@ def authenticate(identifier, password):
 
     if user.status != "active" or user.email_verified_at is None:
         logger.warning(
-            "Authentication rejected: account not active or verified. "
-            "user_id=%s",
+            "Authentication rejected: account not active or verified. " "user_id=%s",
             user.id,
         )
         return None
