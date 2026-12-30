@@ -1,10 +1,11 @@
 import os
-import logging
 from datetime import datetime, timezone
-from flask import Flask, redirect, request, flash, url_for, render_template
+
+from flask import Flask, flash, redirect, render_template, request, url_for
 from werkzeug.exceptions import HTTPException
+
 from app.config import get_config
-from app.extensions import db, migrate, login_manager, mail, csrf, limiter
+from app.extensions import csrf, db, limiter, login_manager, mail, migrate
 from app.services.site_context import get_site_settings, platform_stats, seo_for
 
 
@@ -30,6 +31,7 @@ def create_app(config_name=None):
 
     if trusted_proxies > 0:
         from werkzeug.middleware.proxy_fix import ProxyFix
+
         flask_app.wsgi_app = ProxyFix(
             flask_app.wsgi_app,
             x_for=trusted_proxies,
@@ -68,12 +70,18 @@ def create_app(config_name=None):
         # Content-Security-Policy allow-list:
         # self + CDNs used by base.html (Bootstrap, jQuery, Popper, AOS, OwlCarousel, FontAwesome/Fonts)
         # Note: unsafe-inline is kept for styles only
-        cdn_hosts = "https://stackpath.bootstrapcdn.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://code.jquery.com https://fonts.googleapis.com https://fonts.gstatic.com"
+        cdn_hosts = (
+            "https://stackpath.bootstrapcdn.com https://cdnjs.cloudflare.com "
+            "https://cdn.jsdelivr.net https://code.jquery.com "
+            "https://fonts.googleapis.com https://fonts.gstatic.com"
+        )
         csp_policy = (
             f"default-src 'self' {cdn_hosts}; "
-            f"style-src 'self' 'unsafe-inline' https://stackpath.bootstrapcdn.com https://cdnjs.cloudflare.com https://fonts.googleapis.com; "
-            f"script-src 'self' https://code.jquery.com https://cdn.jsdelivr.net https://stackpath.bootstrapcdn.com https://cdnjs.cloudflare.com; "
-            f"font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com; "
+            "style-src 'self' 'unsafe-inline' https://stackpath.bootstrapcdn.com "
+            "https://cdnjs.cloudflare.com https://fonts.googleapis.com; "
+            "script-src 'self' https://code.jquery.com https://cdn.jsdelivr.net "
+            "https://stackpath.bootstrapcdn.com https://cdnjs.cloudflare.com; "
+            "font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com; "
             "img-src 'self' data: https:;"
         )
         response.headers["Content-Security-Policy"] = csp_policy
@@ -131,20 +139,24 @@ def create_app(config_name=None):
 
     # Register blueprints
     # P1/P2/P3 blueprints:
-    from app.routes.public import public_bp
-    from app.routes.auth import auth_bp
     from app.routes.admin import admin_bp
-    # P4 blueprints (lead-capture):
-    from app.routes.contact import contact_bp
-    from app.routes.requests import requests_bp
+
     # P5 blueprint:
     from app.routes.api import api_bp
+    from app.routes.auth import auth_bp
+    from app.routes.coder import coder_bp
+
     # P7 blueprints:
     from app.routes.coder_auth import coder_auth_bp
-    from app.routes.coder import coder_bp
+
+    # P4 blueprints (lead-capture):
+    from app.routes.contact import contact_bp
+
     # P8 blueprint:
     from app.routes.join import join_bp
     from app.routes.notifications import notifications_bp
+    from app.routes.public import public_bp
+    from app.routes.requests import requests_bp
 
     flask_app.register_blueprint(public_bp)
     flask_app.register_blueprint(auth_bp)
@@ -160,14 +172,17 @@ def create_app(config_name=None):
 
     # Register CLI commands
     from app.cli import register_cli_commands
+
     register_cli_commands(flask_app)
 
     # Ensure models are loaded for SQLAlchemy & auto-create tables if missing
     with flask_app.app_context():
         from app import models as _models  # noqa: F401
+
         try:
             db.create_all()
             from app.models.site_settings import SiteSettings
+
             SiteSettings.get_settings()
         except Exception as e:
             flask_app.logger.warning("Auto db.create_all warning: %s", e)

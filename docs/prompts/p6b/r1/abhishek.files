@@ -1,0 +1,2 @@
+CREATE  tests/p6b/test_integration_r1.py
+CREATE  docs/prompts/p6b/r1/baseline_checklist.md

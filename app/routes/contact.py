@@ -1,12 +1,14 @@
 import logging
-from datetime import datetime
-from flask import Blueprint, render_template, redirect, url_for, flash, abort, request
+from datetime import datetime, timezone
+
+from flask import Blueprint, flash, redirect, render_template, url_for
+
 from app.extensions import db, limiter
+from app.forms.contact_forms import ContactForm
+from app.models.contact_message import ContactMessage
 from app.models.group import Group
 from app.models.member import Member
 from app.models.project import Project
-from app.models.contact_message import ContactMessage
-from app.forms.contact_forms import ContactForm
 from app.services.mailer import send_contact_notification
 
 logger = logging.getLogger(__name__)
@@ -18,7 +20,7 @@ def _build_group_detail_context(group, form):
     members = group.members.order_by(Member.display_order.asc()).all()
     projects = group.projects.order_by(Project.featured.desc(), Project.created_at.desc()).all()
 
-    current_year = datetime.utcnow().year
+    current_year = datetime.now(timezone.utc).replace(tzinfo=None).year
     years_active = max(1, current_year - group.founded_year) if group.founded_year else 1
 
     stats = {

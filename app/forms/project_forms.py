@@ -1,18 +1,30 @@
 from flask_wtf import FlaskForm
-from wtforms import StringField, TextAreaField, BooleanField, SelectField, SubmitField, URLField, MultipleFileField
-from wtforms.validators import DataRequired, Length, Optional, URL, ValidationError
+from wtforms import (
+    BooleanField,
+    MultipleFileField,
+    SelectChoice,
+    SelectField,
+    StringField,
+    SubmitField,
+    TextAreaField,
+    URLField,
+)
+from wtforms.validators import URL, DataRequired, Length, Optional, ValidationError
+
 from app.forms import parse_tag_string
 
 ALLOWED_STATUSES = [
-    ("planned", "Planned"),
-    ("in_progress", "In Progress"),
-    ("completed", "Completed"),
-    ("archived", "Archived"),
+    SelectChoice("planned", "Planned"),
+    SelectChoice("in_progress", "In Progress"),
+    SelectChoice("completed", "Completed"),
+    SelectChoice("archived", "Archived"),
 ]
 
 
 class ProjectForm(FlaskForm):
-    title = StringField("Project Title", validators=[DataRequired(message="Project title is required."), Length(min=2, max=150)])
+    title = StringField(
+        "Project Title", validators=[DataRequired(message="Project title is required."), Length(min=2, max=150)]
+    )
     summary = StringField("Short Summary", validators=[Optional(), Length(max=300)])
     description = TextAreaField("Full Description", validators=[Optional()])
     tech_tags = StringField("Tech Stack (comma separated)", validators=[Optional()])
@@ -30,7 +42,7 @@ class ProjectForm(FlaskForm):
     submit = SubmitField("Save Project")
 
     def validate_status(self, field):
-        valid_keys = [k for k, _ in ALLOWED_STATUSES]
+        valid_keys = [choice.value for choice in ALLOWED_STATUSES]
         if field.data not in valid_keys:
             raise ValidationError(f"Invalid status '{field.data}'. Allowed: {', '.join(valid_keys)}")
 

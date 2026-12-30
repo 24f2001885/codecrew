@@ -1,9 +1,11 @@
 import io
 import os
+
 import pytest
+
+from app.extensions import db
 from app.models.group import Group
 from app.models.project import Project
-from app.extensions import db
 
 
 @pytest.fixture
@@ -194,7 +196,6 @@ def test_featured_flag_toggle_reflected_on_home(logged_in_client, app, group_one
         p = Project(group_id=group_one, title="Super Project", slug="super-project", featured=True)
         db.session.add(p)
         db.session.commit()
-        pid = p.id
 
     # Check that home reflects updated total projects stat
     home_resp2 = logged_in_client.get("/")

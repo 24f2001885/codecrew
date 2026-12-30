@@ -1,6 +1,11 @@
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
+
 from app.extensions import db
+
+
+def _utcnow():
+    return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
 class Group(db.Model):
@@ -20,10 +25,12 @@ class Group(db.Model):
     skills_proficiencies = db.Column(db.JSON, default=dict, nullable=False)
     social_links = db.Column(db.JSON, default=dict, nullable=False)
     featured = db.Column(db.Boolean, default=False, nullable=False)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
-    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+    created_at = db.Column(db.DateTime, default=_utcnow, nullable=False)
+    updated_at = db.Column(db.DateTime, default=_utcnow, onupdate=_utcnow, nullable=False)
 
-    members = db.relationship("Member", backref="group", cascade="all, delete-orphan", lazy="dynamic", order_by="Member.display_order")
+    members = db.relationship(
+        "Member", backref="group", cascade="all, delete-orphan", lazy="dynamic", order_by="Member.display_order"
+    )
     projects = db.relationship("Project", backref="group", cascade="all, delete-orphan", lazy="dynamic")
     blog_posts = db.relationship("BlogPost", backref="group", cascade="all, delete-orphan", lazy="dynamic")
     contact_messages = db.relationship("ContactMessage", backref="group", cascade="all, delete-orphan", lazy="dynamic")

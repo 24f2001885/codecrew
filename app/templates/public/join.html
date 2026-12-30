@@ -57,11 +57,11 @@
               <label for="project_types" class="font-weight-bold">Domains of Interest <span class="text-danger">*</span></label>
               <small class="form-text text-muted mb-2">Select one or more project types you are interested in.</small>
               <div class="row px-3">
-                {% for val, label in form.project_types.choices %}
+                {% for choice in form.project_types.choices %}
                   <div class="custom-control custom-checkbox col-sm-6 mb-2">
-                    <input type="checkbox" name="project_types" value="{{ val }}" class="custom-control-input" id="pt_{{ val }}"
-                      {% if val in (form.project_types.data or []) %}checked{% endif %}>
-                    <label class="custom-control-label" for="pt_{{ val }}">{{ label }}</label>
+                    <input type="checkbox" name="project_types" value="{{ choice.value }}" class="custom-control-input" id="pt_{{ choice.value }}"
+                      {% if choice.value in (form.project_types.data or []) %}checked{% endif %}>
+                    <label class="custom-control-label" for="pt_{{ choice.value }}">{{ choice.label }}</label>
                   </div>
                 {% endfor %}
               </div>

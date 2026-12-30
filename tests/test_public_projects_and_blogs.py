@@ -1,9 +1,9 @@
-from datetime import datetime, timedelta
-import pytest
+from datetime import datetime, timedelta, timezone
+
 from app.extensions import db
+from app.models.blog_post import BlogPost
 from app.models.group import Group
 from app.models.project import Project
-from app.models.blog_post import BlogPost
 
 
 def test_public_projects_directory_and_home_showcase(client, app):
@@ -75,7 +75,7 @@ def test_public_blog_directory_and_reader(client, app):
             content="Full engineering post mortem on building async message queues and optimizing throughput.",
             group_id=group.id,
             tags=["Architecture", "Python"],
-            published_at=datetime.utcnow() - timedelta(hours=2),
+            published_at=datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(hours=2),
         )
         draft_post = BlogPost(
             title="Internal Work In Progress Draft",
@@ -91,7 +91,7 @@ def test_public_blog_directory_and_reader(client, app):
             content="Should not be public yet.",
             group_id=group.id,
             tags=["Future"],
-            published_at=datetime.utcnow() + timedelta(days=5),
+            published_at=datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(days=5),
         )
         db.session.add_all([published_post, draft_post, future_post])
         db.session.commit()
@@ -143,7 +143,7 @@ def test_navbar_and_sitemap_links(client, app):
             slug="sitemap-featured-post",
             content="Indexed article content.",
             group_id=group.id,
-            published_at=datetime.utcnow() - timedelta(days=1),
+            published_at=datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=1),
         )
         db.session.add(post)
         db.session.commit()

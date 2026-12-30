@@ -1,16 +1,18 @@
 from flask_wtf import FlaskForm
 from wtforms import (
-    StringField,
-    TextAreaField,
-    PasswordField,
-    SelectField,
+    DateTimeField,
     FileField,
     MultipleFileField,
-    URLField,
-    DateTimeField,
+    PasswordField,
+    SelectChoice,
+    SelectField,
+    StringField,
     SubmitField,
+    TextAreaField,
+    URLField,
 )
-from wtforms.validators import DataRequired, Email, Length, EqualTo, Optional, URL
+from wtforms.validators import URL, DataRequired, Email, EqualTo, Length, Optional
+
 from app.forms import parse_tag_string
 
 
@@ -28,14 +30,20 @@ class CoderEditForm(FlaskForm):
 
 
 class CoderInviteAcceptForm(FlaskForm):
-    password = PasswordField("New Password", validators=[
-        DataRequired(),
-        Length(min=10, message="Password must be at least 10 characters long."),
-    ])
-    confirm_password = PasswordField("Confirm Password", validators=[
-        DataRequired(),
-        EqualTo("password", message="Passwords must match."),
-    ])
+    password = PasswordField(
+        "New Password",
+        validators=[
+            DataRequired(),
+            Length(min=10, message="Password must be at least 10 characters long."),
+        ],
+    )
+    confirm_password = PasswordField(
+        "Confirm Password",
+        validators=[
+            DataRequired(),
+            EqualTo("password", message="Passwords must match."),
+        ],
+    )
     submit = SubmitField("Activate Account")
 
 
@@ -51,14 +59,20 @@ class CoderForgotPasswordForm(FlaskForm):
 
 
 class CoderResetPasswordForm(FlaskForm):
-    password = PasswordField("New Password", validators=[
-        DataRequired(),
-        Length(min=10, message="Password must be at least 10 characters long."),
-    ])
-    confirm_password = PasswordField("Confirm Password", validators=[
-        DataRequired(),
-        EqualTo("password", message="Passwords must match."),
-    ])
+    password = PasswordField(
+        "New Password",
+        validators=[
+            DataRequired(),
+            Length(min=10, message="Password must be at least 10 characters long."),
+        ],
+    )
+    confirm_password = PasswordField(
+        "Confirm Password",
+        validators=[
+            DataRequired(),
+            EqualTo("password", message="Passwords must match."),
+        ],
+    )
     submit = SubmitField("Reset Password")
 
 
@@ -78,7 +92,9 @@ class CoderProfileForm(FlaskForm):
 
 
 class CoderProjectForm(FlaskForm):
-    title = StringField("Project Title", validators=[DataRequired(message="Title is required."), Length(min=2, max=150)])
+    title = StringField(
+        "Project Title", validators=[DataRequired(message="Title is required."), Length(min=2, max=150)]
+    )
     summary = TextAreaField("Summary", validators=[Optional(), Length(max=300)])
     description = TextAreaField("Description", validators=[Optional()])
     tech_tags = StringField("Tech Stack (comma separated)", validators=[Optional()])
@@ -108,9 +124,16 @@ class CoderProjectForm(FlaskForm):
 
 class GrantAccessForm(FlaskForm):
     coder_id = SelectField("Select Coder", coerce=str, validators=[DataRequired(message="Select a coder.")])
-    scope = SelectField("Access Scope", choices=[
-        ("brief_only", "Brief Only (Requester name and email hidden)"),
-        ("brief_and_contact", "Brief & Contact Details (Reveals requester identity)"),
-    ], default="brief_only", validators=[DataRequired()])
-    expires_at = DateTimeField("Expiration (Optional, UTC: YYYY-MM-DD HH:MM)", format="%Y-%m-%d %H:%M", validators=[Optional()])
+    scope = SelectField(
+        "Access Scope",
+        choices=[
+            SelectChoice("brief_only", "Brief Only (Requester name and email hidden)"),
+            SelectChoice("brief_and_contact", "Brief & Contact Details (Reveals requester identity)"),
+        ],
+        default="brief_only",
+        validators=[DataRequired()],
+    )
+    expires_at = DateTimeField(
+        "Expiration (Optional, UTC: YYYY-MM-DD HH:MM)", format="%Y-%m-%d %H:%M", validators=[Optional()]
+    )
     submit = SubmitField("Grant Access")

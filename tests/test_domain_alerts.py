@@ -1,18 +1,16 @@
-from datetime import datetime
-import pytest
+from datetime import datetime, timezone
+
 from app.extensions import db, mail
 from app.models.coder_application import CoderApplication
-from app.models.project_request import ProjectRequest
 from app.models.domain_alert import DomainAlert
 from app.models.domain_alert_delivery import DomainAlertDelivery
+from app.models.project_request import ProjectRequest
 from app.models.site_settings import SiteSettings
 from app.services.alerts import (
-    normalize_tags,
-    get_request_tokens,
-    get_application_tokens,
     find_matching_applications,
+    get_request_tokens,
+    normalize_tags,
     send_alert_batch,
-    format_default_summary,
 )
 from app.services.tokens import make_token
 
@@ -54,7 +52,7 @@ def test_matching_applications_eligibility(app):
             project_types=["web_app"],
             domain_tags=["fintech"],
             alerts_consent=True,
-            email_verified_at=datetime.utcnow(),
+            email_verified_at=datetime.now(timezone.utc).replace(tzinfo=None),
             status="pending",
         )
         # 2. Unverified applicant (must be excluded)
@@ -74,8 +72,8 @@ def test_matching_applications_eligibility(app):
             project_types=["web_app"],
             domain_tags=["fintech"],
             alerts_consent=True,
-            email_verified_at=datetime.utcnow(),
-            unsubscribed_at=datetime.utcnow(),
+            email_verified_at=datetime.now(timezone.utc).replace(tzinfo=None),
+            unsubscribed_at=datetime.now(timezone.utc).replace(tzinfo=None),
             status="pending",
         )
         # 4. Rejected applicant (must be excluded)
@@ -85,7 +83,7 @@ def test_matching_applications_eligibility(app):
             project_types=["web_app"],
             domain_tags=["fintech"],
             alerts_consent=True,
-            email_verified_at=datetime.utcnow(),
+            email_verified_at=datetime.now(timezone.utc).replace(tzinfo=None),
             status="rejected",
         )
         # 5. Non-matching applicant (must be excluded)
@@ -95,7 +93,7 @@ def test_matching_applications_eligibility(app):
             project_types=["mobile_app"],
             domain_tags=["ios"],
             alerts_consent=True,
-            email_verified_at=datetime.utcnow(),
+            email_verified_at=datetime.now(timezone.utc).replace(tzinfo=None),
             status="pending",
         )
 
@@ -142,7 +140,7 @@ def test_privacy_invariant_alert_email_body(app, client):
             project_types=["api_backend"],
             domain_tags=["crypto"],
             alerts_consent=True,
-            email_verified_at=datetime.utcnow(),
+            email_verified_at=datetime.now(timezone.utc).replace(tzinfo=None),
             status="pending",
         )
         db.session.add(applicant)
@@ -194,7 +192,7 @@ def test_interested_link_round_trip(app, client):
             email="interested.dev@example.com",
             project_types=["web_app"],
             alerts_consent=True,
-            email_verified_at=datetime.utcnow(),
+            email_verified_at=datetime.now(timezone.utc).replace(tzinfo=None),
             status="pending",
         )
         db.session.add(applicant)
@@ -254,7 +252,7 @@ def test_batching_and_deduplication(app):
                 email=f"desktop{i}@example.com",
                 project_types=["desktop_software"],
                 alerts_consent=True,
-                email_verified_at=datetime.utcnow(),
+                email_verified_at=datetime.now(timezone.utc).replace(tzinfo=None),
                 status="pending",
             )
             db.session.add(app_dev)
@@ -288,7 +286,7 @@ def test_auto_send_domain_alerts_on_request_creation(app, client):
             email="autotarget@example.com",
             project_types=["mobile_app"],
             alerts_consent=True,
-            email_verified_at=datetime.utcnow(),
+            email_verified_at=datetime.now(timezone.utc).replace(tzinfo=None),
             status="pending",
         )
         db.session.add(applicant)

@@ -1,6 +1,11 @@
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
+
 from app.extensions import db
+
+
+def _utcnow():
+    return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
 class CoderApplication(db.Model):
@@ -16,7 +21,7 @@ class CoderApplication(db.Model):
     message = db.Column(db.Text, nullable=True)
     resume_pdf = db.Column(db.String(255), nullable=True)
     alerts_consent = db.Column(db.Boolean, nullable=False, default=False)
-    consent_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    consent_at = db.Column(db.DateTime, nullable=False, default=_utcnow)
     email_verified_at = db.Column(db.DateTime, nullable=True)
     unsubscribed_at = db.Column(db.DateTime, nullable=True)
     status = db.Column(
@@ -31,11 +36,13 @@ class CoderApplication(db.Model):
         nullable=True,
     )
     admin_notes = db.Column(db.Text, nullable=True)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False, index=True)
-    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+    created_at = db.Column(db.DateTime, default=_utcnow, nullable=False, index=True)
+    updated_at = db.Column(db.DateTime, default=_utcnow, onupdate=_utcnow, nullable=False)
 
     converted_coder = db.relationship("CoderUser", foreign_keys=[converted_coder_id], backref="source_application")
-    deliveries = db.relationship("DomainAlertDelivery", back_populates="application", cascade="all, delete-orphan", lazy="dynamic")
+    deliveries = db.relationship(
+        "DomainAlertDelivery", back_populates="application", cascade="all, delete-orphan", lazy="dynamic"
+    )
 
     @property
     def is_verified(self):

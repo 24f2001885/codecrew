@@ -86,6 +86,7 @@ EOF
 
   if [ ! -e docker-compose.p6b.yml ]; then
     cat > docker-compose.p6b.yml <<'EOF'
+name: codecrew-p6b
 # Offline test stack: the internal network has no outbound access.
 services:
   db:
@@ -341,8 +342,9 @@ mk() {
 }
 
 base_ref() {
-  if have_ref refs/tags/v1-core; then echo "v1-core"
+  if have_ref refs/remotes/origin/"$PHASE"; then echo "origin/$PHASE"
   elif have_ref refs/remotes/origin/"$MAIN_BRANCH"; then echo "origin/$MAIN_BRANCH"
+  elif have_ref refs/tags/v1-core; then echo "v1-core"
   else echo "HEAD"
   fi
 }

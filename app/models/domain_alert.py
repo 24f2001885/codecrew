@@ -1,6 +1,11 @@
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
+
 from app.extensions import db
+
+
+def _utcnow():
+    return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
 class DomainAlert(db.Model):
@@ -23,11 +28,15 @@ class DomainAlert(db.Model):
         nullable=True,
     )
     recipient_count = db.Column(db.Integer, default=0, nullable=False)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False, index=True)
+    created_at = db.Column(db.DateTime, default=_utcnow, nullable=False, index=True)
 
-    project_request = db.relationship("ProjectRequest", backref=db.backref("domain_alerts", cascade="all, delete-orphan", lazy="dynamic"))
+    project_request = db.relationship(
+        "ProjectRequest", backref=db.backref("domain_alerts", cascade="all, delete-orphan", lazy="dynamic")
+    )
     sent_by_admin = db.relationship("AdminUser", foreign_keys=[sent_by_admin_id])
-    deliveries = db.relationship("DomainAlertDelivery", back_populates="alert", cascade="all, delete-orphan", lazy="dynamic")
+    deliveries = db.relationship(
+        "DomainAlertDelivery", back_populates="alert", cascade="all, delete-orphan", lazy="dynamic"
+    )
 
     def __repr__(self):
         return f"<DomainAlert id={self.id} request_id={self.project_request_id} recipients={self.recipient_count}>"

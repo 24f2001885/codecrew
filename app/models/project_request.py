@@ -1,6 +1,11 @@
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
+
 from app.extensions import db
+
+
+def _utcnow():
+    return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
 class ProjectRequest(db.Model):
@@ -16,11 +21,13 @@ class ProjectRequest(db.Model):
     description = db.Column(db.Text, nullable=False)
     attachment_path = db.Column(db.String(255), nullable=True)
     status = db.Column(db.String(50), default="new", nullable=False)
-    assigned_group_id = db.Column(db.String(36), db.ForeignKey("groups.id", ondelete="SET NULL"), nullable=True, index=True)
+    assigned_group_id = db.Column(
+        db.String(36), db.ForeignKey("groups.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     domain_tags = db.Column(db.JSON, default=list)
     internal_notes = db.Column(db.Text, nullable=True)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False, index=True)
-    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+    created_at = db.Column(db.DateTime, default=_utcnow, nullable=False, index=True)
+    updated_at = db.Column(db.DateTime, default=_utcnow, onupdate=_utcnow, nullable=False)
 
     assigned_group = db.relationship("Group", backref=db.backref("assigned_requests", lazy="dynamic"))
 
@@ -54,7 +61,12 @@ class ProjectRequest(db.Model):
 
     @property
     def total_escrow_funded(self):
-        return sum(p.amount for p in self.payments.filter(db.or_(db.text("status='held_in_escrow'"), db.text("status='released'"))).all())
+        return sum(
+            p.amount
+            for p in self.payments.filter(
+                db.or_(db.text("status='held_in_escrow'"), db.text("status='released'"))
+            ).all()
+        )
 
     @property
     def total_escrow_held(self):

@@ -1,14 +1,16 @@
-from datetime import datetime
-from flask import Blueprint, render_template, redirect, url_for, flash, request, abort, current_app
+from datetime import datetime, timezone
+
+from flask import Blueprint, flash, redirect, render_template, request, url_for
+
 from app.extensions import db, limiter
+from app.forms.join_forms import JoinApplicationForm
 from app.models.coder_application import CoderApplication
 from app.models.domain_alert_delivery import DomainAlertDelivery
 from app.models.site_settings import SiteSettings
-from app.forms.join_forms import JoinApplicationForm
-from app.services.tokens import make_token, read_token, max_age_for
-from app.services.mailer import send_application_verify, send_application_new_admin
-from app.services.private_files import save_private, RESUME_EXTENSIONS, UploadError
 from app.services.audit import record_audit
+from app.services.mailer import send_application_new_admin, send_application_verify
+from app.services.private_files import RESUME_EXTENSIONS, UploadError, save_private
+from app.services.tokens import make_token, max_age_for, read_token
 
 join_bp = Blueprint("join", __name__, url_prefix="/join")
 
@@ -48,7 +50,7 @@ def join():
                 if resume_path:
                     app_record.resume_pdf = resume_path
                 app_record.alerts_consent = True
-                app_record.consent_at = datetime.utcnow()
+                app_record.consent_at = datetime.now(timezone.utc).replace(tzinfo=None)
 
                 if not app_record.email_verified_at:
                     token = make_token("app-verify", {"id": app_record.id})
@@ -69,7 +71,7 @@ def join():
                     message=form.message.data.strip() if form.message.data else None,
                     resume_pdf=resume_path,
                     alerts_consent=True,
-                    consent_at=datetime.utcnow(),
+                    consent_at=datetime.now(timezone.utc).replace(tzinfo=None),
                     status="pending",
                 )
                 db.session.add(app_record)
@@ -98,14 +100,22 @@ def verify(token):
     max_age = max_age_for("app-verify")
     payload = read_token("app-verify", token, max_age=max_age)
     if not payload or not isinstance(payload, dict) or "id" not in payload:
-        return render_template("public/join_verify_error.html", message="The verification link is invalid or has expired."), 400
+        return (
+            render_template(
+                "public/join_verify_error.html", message="The verification link is invalid or has expired."
+            ),
+            400,
+        )
 
     app_record = db.session.get(CoderApplication, payload["id"])
     if not app_record:
-        return render_template("public/join_verify_error.html", message="The requested application could not be found."), 404
+        return (
+            render_template("public/join_verify_error.html", message="The requested application could not be found."),
+            404,
+        )
 
     if not app_record.email_verified_at:
-        app_record.email_verified_at = datetime.utcnow()
+        app_record.email_verified_at = datetime.now(timezone.utc).replace(tzinfo=None)
         record_audit("public", None, "application.verified", "coder_application", str(app_record.id))
         db.session.commit()
         send_application_new_admin(app_record)
@@ -118,7 +128,10 @@ def verify(token):
 def unsubscribe(token):
     payload = read_token("app-unsub", token)
     if not payload or not isinstance(payload, dict) or "id" not in payload and "application_id" not in payload:
-        return render_template("public/join_verify_error.html", message="The unsubscribe link is invalid or corrupted."), 400
+        return (
+            render_template("public/join_verify_error.html", message="The unsubscribe link is invalid or corrupted."),
+            400,
+        )
 
     app_id = payload.get("id") or payload.get("application_id")
     app_record = db.session.get(CoderApplication, app_id)
@@ -126,7 +139,7 @@ def unsubscribe(token):
         return render_template("public/join_verify_error.html", message="Application record not found."), 404
 
     if not app_record.unsubscribed_at:
-        app_record.unsubscribed_at = datetime.utcnow()
+        app_record.unsubscribed_at = datetime.now(timezone.utc).replace(tzinfo=None)
         record_audit("public", None, "application.unsubscribed", "coder_application", str(app_record.id))
         db.session.commit()
 
@@ -139,7 +152,10 @@ def interested(token):
     max_age = max_age_for("alert-interest")
     payload = read_token("alert-interest", token, max_age=max_age)
     if not payload or not isinstance(payload, dict) or "id" not in payload and "delivery_id" not in payload:
-        return render_template("public/join_verify_error.html", message="The opportunity link is invalid or has expired."), 400
+        return (
+            render_template("public/join_verify_error.html", message="The opportunity link is invalid or has expired."),
+            400,
+        )
 
     del_id = payload.get("id") or payload.get("delivery_id")
     delivery = db.session.get(DomainAlertDelivery, del_id)
@@ -148,7 +164,7 @@ def interested(token):
 
     if request.method == "POST":
         if not delivery.interested_at:
-            delivery.interested_at = datetime.utcnow()
+            delivery.interested_at = datetime.now(timezone.utc).replace(tzinfo=None)
             record_audit("public", None, "alert.interested", "domain_alert_delivery", str(delivery.id))
             db.session.commit()
         return render_template("public/join_interested_thanks.html")

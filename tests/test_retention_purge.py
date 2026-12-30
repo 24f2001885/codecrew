@@ -1,7 +1,6 @@
-import os
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
-import pytest
+
 from app.extensions import db
 from app.models.coder_application import CoderApplication
 from app.services.private_files import private_root
@@ -25,7 +24,7 @@ def test_purge_unverified_applications_cli(app):
             alerts_consent=True,
             email_verified_at=None,
             resume_pdf="old_unverified_resume.pdf",
-            created_at=datetime.utcnow() - timedelta(days=45),
+            created_at=datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=45),
             status="pending",
         )
 
@@ -36,7 +35,7 @@ def test_purge_unverified_applications_cli(app):
             project_types=["web_app"],
             alerts_consent=True,
             email_verified_at=None,
-            created_at=datetime.utcnow() - timedelta(days=5),
+            created_at=datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=5),
             status="pending",
         )
 
@@ -46,8 +45,8 @@ def test_purge_unverified_applications_cli(app):
             email="old.verified@example.com",
             project_types=["web_app"],
             alerts_consent=True,
-            email_verified_at=datetime.utcnow() - timedelta(days=59),
-            created_at=datetime.utcnow() - timedelta(days=60),
+            email_verified_at=datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=59),
+            created_at=datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=60),
             status="pending",
         )
 

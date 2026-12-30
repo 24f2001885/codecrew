@@ -1,6 +1,11 @@
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
+
 from app.extensions import db
+
+
+def _utcnow():
+    return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
 class Member(db.Model):
@@ -18,7 +23,7 @@ class Member(db.Model):
     linkedin_url = db.Column(db.String(255), nullable=True)
     twitter_url = db.Column(db.String(255), nullable=True)
     display_order = db.Column(db.Integer, default=0, nullable=False)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    created_at = db.Column(db.DateTime, default=_utcnow, nullable=False)
 
     @property
     def photo(self):

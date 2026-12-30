@@ -1,9 +1,8 @@
 import io
+
 from app.extensions import db
-from app.models.site_settings import SiteSettings
 from app.models.group import Group
-from app.models.member import Member
-from app.models.project import Project
+from app.models.site_settings import SiteSettings
 
 
 def test_settings_requires_admin(client):
@@ -18,7 +17,6 @@ def test_settings_page_authenticated(logged_in_client):
     resp_auth = logged_in_client.get("/admin/settings")
     assert resp_auth.status_code == 200
     assert b"Site Settings" in resp_auth.data or b"Platform Settings" in resp_auth.data
-
 
 
 def test_save_settings_updates_singleton_only_one_row(app, logged_in_client):
@@ -38,7 +36,7 @@ def test_save_settings_updates_singleton_only_one_row(app, logged_in_client):
 
     with app.app_context():
         assert SiteSettings.query.count() == 1
-        settings = SiteSettings.query.get(1)
+        settings = db.session.get(SiteSettings, 1)
         assert settings.hero_headline == "Custom Test Headline"
         assert settings.footer_social_links.get("github") == "https://github.com/codecrews-test"
 
@@ -49,7 +47,7 @@ def test_save_settings_updates_singleton_only_one_row(app, logged_in_client):
 
     with app.app_context():
         assert SiteSettings.query.count() == 1
-        settings = SiteSettings.query.get(1)
+        settings = db.session.get(SiteSettings, 1)
         assert settings.hero_headline == "Second Updated Headline"
 
 
@@ -102,7 +100,7 @@ def test_hero_image_requires_alt(app, logged_in_client):
     assert b"Describe every hero image you upload." in resp.data
 
     with app.app_context():
-        settings = SiteSettings.query.get(1)
+        settings = db.session.get(SiteSettings, 1)
         if settings:
             assert len(settings.hero_images) == 0
 
@@ -124,8 +122,8 @@ def test_footer_social_links_render_with_aria_labels(app, client, logged_in_clie
     assert resp_social.status_code == 200
     assert b'aria-label="GitHub"' in resp_social.data
     assert b'aria-label="Twitter"' in resp_social.data
-    assert b'https://github.com/codecrews' in resp_social.data
-    assert b'https://twitter.com/codecrews' in resp_social.data
+    assert b"https://github.com/codecrews" in resp_social.data
+    assert b"https://twitter.com/codecrews" in resp_social.data
 
 
 def test_seo_defaults_used_when_page_has_none(app, client, logged_in_client):
@@ -182,4 +180,3 @@ def test_dynamic_branding_and_sections_render_on_public_pages(app, client, logge
     assert b"Discover the most skilled groups building solutions." in home_resp.data
     assert b"Browse Active Communities" in home_resp.data
     assert b"Find and collaborate with top engineering minds." in home_resp.data
-

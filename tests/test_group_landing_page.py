@@ -1,10 +1,10 @@
-from datetime import datetime, timedelta
-import pytest
+from datetime import datetime, timedelta, timezone
+
 from app.extensions import db
+from app.models.blog_post import BlogPost
 from app.models.group import Group
 from app.models.member import Member
 from app.models.project import Project
-from app.models.blog_post import BlogPost
 
 
 def test_group_landing_page_full_showcase(client, app):
@@ -53,7 +53,7 @@ def test_group_landing_page_full_showcase(client, app):
             content="Deep dive into optimizing consensus roundtrips across high latency WAN connections.",
             group_id=g.id,
             tags=["Distributed Systems", "Rust"],
-            published_at=datetime.utcnow() - timedelta(days=2),
+            published_at=datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=2),
         )
         db.session.add_all([m1, p1, b1])
         db.session.commit()
