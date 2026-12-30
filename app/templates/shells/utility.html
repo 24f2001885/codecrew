@@ -1,0 +1,295 @@
+{# P6B-SEED-UNIMPLEMENTED
+PROMPT FOR LLM IMPLEMENTATION
+File: app/templates/shells/utility.html   (owner: aayush, phase P6B round 1)
+
+Utility shell (sidebar, top bar, breadcrumb, content block) with a role label.
+Variants: coder (4px green strip and "Coder" pill), buyer, student. No parallax.
+
+DEBUGGING: add a module logger (or a clear flash/console message in templates).
+Log each failure with context. Never log passwords, tokens or file contents.
+
+OFFLINE DOCKER TEST CASES: cover the behaviour above in your P6B test file.
+No network calls. Mail stays suppressed. Keep all existing tests passing.
+#}
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>
+        {% block title %}CodeCrews Utility{% endblock %}
+    </title>
+
+    <!-- Google Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap"
+          rel="stylesheet">
+
+    <!-- Bootstrap CSS -->
+    <link rel="stylesheet"
+          href="https://stackpath.bootstrapcdn.com/bootstrap/4.3.1/css/bootstrap.min.css">
+
+    <!-- Design Tokens -->
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/tokens.css') }}">
+
+    <!-- Admin CSS -->
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/admin.css') }}">
+
+    <style>
+
+        body {
+            margin: 0;
+            font-family: 'Poppins', sans-serif;
+            background: #000;
+        }
+
+        .utility-wrapper {
+            display: flex;
+            min-height: 100vh;
+        }
+
+        .utility-sidebar {
+            width: 250px;
+            min-width: 250px;
+            background: #111;
+            color: white;
+            padding: 20px 0;
+        }
+
+        .utility-sidebar a {
+            display: block;
+            padding: 12px 20px;
+            color: #999;
+            text-decoration: none;
+        }
+
+        .utility-sidebar a:hover {
+            background: #222;
+            color: #ffbd39;
+        }
+
+        .utility-main {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .utility-topbar {
+            background: white;
+            color: #212529;
+            padding: 18px 25px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .utility-content {
+            padding: 25px;
+        }
+
+        /* Coder Green Strip */
+
+        .utility-sidebar.coder-sidebar {
+            border-top: 4px solid #a0f669;
+        }
+
+        /* Coder Pill */
+
+        .coder-pill {
+            background: #a0f669;
+            color: #212529;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 700;
+            display: inline-block;
+        }
+
+        .role-pill {
+            background: #ffbd39;
+            color: #212529;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        @media (max-width: 768px) {
+
+            .utility-wrapper {
+                flex-direction: column;
+            }
+
+            .utility-sidebar {
+                width: 100%;
+                min-width: 100%;
+            }
+
+            .utility-content {
+                padding: 15px;
+            }
+        }
+
+    </style>
+
+    {% block extra_css %}{% endblock %}
+
+</head>
+
+<body>
+
+{% set role = role_variant|default('student')|lower %}
+
+<div class="utility-wrapper">
+
+    <!-- Sidebar -->
+
+    <aside class="utility-sidebar {% if role == 'coder' %}coder-sidebar{% endif %}">
+
+        <div class="px-4 mb-4">
+
+            <h4 class="font-weight-bold text-white">
+                Code<span style="color:#ffbd39;">Crews</span>
+            </h4>
+
+            {% if role == 'coder' %}
+                <span class="coder-pill">CODER</span>
+            {% elif role == 'buyer' %}
+                <span class="role-pill">BUYER</span>
+            {% else %}
+                <span class="role-pill">STUDENT</span>
+            {% endif %}
+
+        </div>
+
+        <nav aria-label="Main navigation">
+
+            <a href="/">Home</a>
+
+            <a href="#dashboard">Dashboard</a>
+
+            <a href="#profile">My Profile</a>
+
+            <a href="#projects">Projects</a>
+
+            <a href="#settings">Settings</a>
+
+        </nav>
+
+    </aside>
+
+
+    <!-- Main Section -->
+
+    <div class="utility-main">
+
+        <!-- Topbar -->
+
+        <header class="utility-topbar">
+
+            <div>
+
+                <h5 class="mb-1 font-weight-bold">
+
+                    {% block page_title %}
+                        Dashboard
+                    {% endblock %}
+
+                </h5>
+
+                <!-- Breadcrumb -->
+
+                <nav aria-label="breadcrumb">
+
+                    <ol class="breadcrumb mb-0 p-0 bg-transparent">
+
+                        {% block breadcrumb %}
+
+                            <li class="breadcrumb-item">
+                                <a href="/">Home</a>
+                            </li>
+
+                            <li class="breadcrumb-item active"
+                                aria-current="page">
+                                Dashboard
+                            </li>
+
+                        {% endblock %}
+
+                    </ol>
+
+                </nav>
+
+            </div>
+
+            <!-- User Role -->
+
+            <div class="d-flex align-items-center">
+
+                {% if current_user is defined and current_user.is_authenticated %}
+
+                    <span class="mr-2">
+                        {{ current_user.username }}
+                    </span>
+
+                {% endif %}
+
+                {% if role == 'coder' %}
+
+                    <span class="coder-pill">Coder</span>
+
+                {% elif role == 'buyer' %}
+
+                    <span class="role-pill">Buyer</span>
+
+                {% else %}
+
+                    <span class="role-pill">Student</span>
+
+                {% endif %}
+
+            </div>
+
+        </header>
+
+
+        <!-- Flash Messages -->
+
+        {% include "partials/flash_messages.html" ignore missing %}
+
+
+        <!-- Main Content -->
+
+        <main class="utility-content" id="main-content">
+
+            {% block content %}
+
+                <h4 class="text-white">
+                    Welcome to CodeCrews
+                </h4>
+
+                <p class="text-muted">
+                    Your dashboard content will appear here.
+                </p>
+
+            {% endblock %}
+
+        </main>
+
+    </div>
+
+</div>
+
+
+{% block extra_js %}{% endblock %}
+
+</body>
+</html>

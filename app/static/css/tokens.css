@@ -1,0 +1,111 @@
+/* P6B-SEED-UNIMPLEMENTED
+PROMPT FOR LLM IMPLEMENTATION
+File: app/static/css/tokens.css   (owner: aayush, phase P6B round 1)
+
+CSS variables: amber #ffbd39, green #a0f669, loader #F96D00, background #000,
+body #999, light text #212529, sidebar #111, spacing 4/8/12/16/24/32/48.
+Dark text on amber and green fills.
+
+DEBUGGING: add a module logger (or a clear flash/console message in templates).
+Log each failure with context. Never log passwords, tokens or file contents.
+
+OFFLINE DOCKER TEST CASES: cover the behaviour above in your P6B test file.
+No network calls. Mail stays suppressed. Keep all existing tests passing.
+*/
+
+/* =========================================
+   CodeCrews Design Tokens
+   P6B Round 1 - Aayush
+   ========================================= */
+
+:root {
+    /* Primary Colors */
+    --cc-amber: #ffbd39;
+    --cc-green: #a0f669;
+    --cc-loader: #F96D00;
+
+    /* Background Colors */
+    --cc-background: #000000;
+    --cc-sidebar: #111111;
+
+    /* Text Colors */
+    --cc-body: #999999;
+    --cc-light-text: #212529;
+    --cc-white: #ffffff;
+
+    /* Status Colors */
+    --cc-danger: #dc3545;
+    --cc-info: #17a2b8;
+    --cc-warning: #ffc107;
+    --cc-secondary: #6c757d;
+
+    /* Spacing Variables */
+    --cc-space-4: 4px;
+    --cc-space-8: 8px;
+    --cc-space-12: 12px;
+    --cc-space-16: 16px;
+    --cc-space-24: 24px;
+    --cc-space-32: 32px;
+    --cc-space-48: 48px;
+
+    /* Typography */
+    --cc-font-family: 'Poppins', Arial, sans-serif;
+
+    /* Borders */
+    --cc-border-radius: 6px;
+}
+
+/* Base Styling */
+
+body {
+    font-family: var(--cc-font-family);
+    background-color: var(--cc-background);
+    color: var(--cc-body);
+}
+
+/* Amber Button */
+
+.cc-btn-amber {
+    background-color: var(--cc-amber);
+    color: var(--cc-light-text);
+    border: none;
+    padding: var(--cc-space-8) var(--cc-space-16);
+    border-radius: var(--cc-border-radius);
+    font-weight: 600;
+}
+
+/* Green Button */
+
+.cc-btn-green {
+    background-color: var(--cc-green);
+    color: var(--cc-light-text);
+    border: none;
+    padding: var(--cc-space-8) var(--cc-space-16);
+    border-radius: var(--cc-border-radius);
+    font-weight: 600;
+}
+
+/* Sidebar */
+
+.cc-sidebar {
+    background-color: var(--cc-sidebar);
+    color: var(--cc-white);
+}
+
+/* Loader */
+
+.cc-loader {
+    color: var(--cc-loader);
+}
+
+/* Body Text */
+
+.cc-text {
+    color: var(--cc-body);
+}
+
+/* Light Surface Text */
+
+.cc-light-text {
+    color: var(--cc-light-text);
+}
