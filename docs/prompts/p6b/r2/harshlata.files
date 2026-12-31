@@ -1,0 +1,12 @@
+CREATE  app/services/migrate_admin.py
+MODIFY  app/__init__.py   (instructions: docs/prompts/p6b/r2/app/__init__.py.prompt.md)
+MODIFY  app/security/decorators.py   (instructions: docs/prompts/p6b/r2/app/security/decorators.py.prompt.md)
+CREATE  app/security/totp.py
+MODIFY  app/routes/auth.py   (instructions: docs/prompts/p6b/r2/app/routes/auth.py.prompt.md)
+CREATE  app/routes/accounts.py
+MODIFY  app/routes/coder.py   (instructions: docs/prompts/p6b/r2/app/routes/coder.py.prompt.md)
+CREATE  app/routes/buyer.py
+CREATE  app/routes/student.py
+CREATE  app/models/access_grant.py
+MODIFY  app/services/access.py   (instructions: docs/prompts/p6b/r2/app/services/access.py.prompt.md)
+CREATE  tests/p6b/test_harshlata_r2.py
