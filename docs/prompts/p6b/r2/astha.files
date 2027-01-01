@@ -1,0 +1,9 @@
+CREATE  app/models/file.py
+CREATE  app/models/notification.py
+CREATE  app/services/files.py
+CREATE  app/routes/files.py
+MODIFY  app/services/mailer.py   (instructions: docs/prompts/p6b/r2/app/services/mailer.py.prompt.md)
+CREATE  app/services/notify.py
+MODIFY  docker-compose.yml   (instructions: docs/prompts/p6b/r2/docker-compose.yml.prompt.md)
+MODIFY  .env.example   (instructions: docs/prompts/p6b/r2/.env.example.prompt.md)
+CREATE  tests/p6b/test_astha_r2.py
