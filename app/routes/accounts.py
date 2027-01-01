@@ -64,7 +64,7 @@ def register_account():
             age_confirmed=age_confirmed,
             roles=[role],
         )
-        raw_token = issue_token(user, "verify")
+        issue_token(user, "verify")
         db.session.commit()
         logger.info("Account registered: user_id=%s role=%s", user.id, role)
         if _is_json_request():

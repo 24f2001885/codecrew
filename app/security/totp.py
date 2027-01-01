@@ -38,7 +38,7 @@ def _xor_crypt(data: bytes, key: bytes) -> bytes:
         block = hmac.new(key, struct.pack(">Q", counter), hashlib.sha256).digest()
         out.extend(block)
         counter += 1
-    return bytes(a ^ b for a, b in zip(data, out[: len(data)]))
+    return bytes(a ^ b for a, b in zip(data, out[: len(data)], strict=True))
 
 
 def generate_totp_secret() -> str:
