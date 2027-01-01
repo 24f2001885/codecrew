@@ -9,10 +9,11 @@ from app.models import Group, Member, Project, BlogPost, ContactMessage, Project
 
 
 def test_admin_session_id_is_namespaced(logged_in_client):
-    """After login, session '_user_id' must start with 'admin:'."""
+    """After login, session '_user_id' must follow 'user:<id>:<session_version>' (P6B R2)."""
     with logged_in_client.session_transaction() as sess:
         assert "_user_id" in sess
-        assert sess["_user_id"].startswith("admin:")
+        parts = sess["_user_id"].split(":")
+        assert len(parts) == 3 and parts[0] == "user" and parts[2].isdigit()
 
 
 def test_dashboard_still_requires_login(client):

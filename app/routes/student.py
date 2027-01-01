@@ -1,11 +1,25 @@
-# P6B-SEED-UNIMPLEMENTED
-# PROMPT FOR LLM IMPLEMENTATION
-# File: app/routes/student.py   (owner: harshlata, phase P6B round 2)
-# 
-# Blueprint with /student/dashboard only, student role.
-# 
-# DEBUGGING: add a module logger (or a clear flash/console message in templates).
-# Log each failure with context. Never log passwords, tokens or file contents.
-# 
-# OFFLINE DOCKER TEST CASES: cover the behaviour above in your P6B test file.
-# No network calls. Mail stays suppressed. Keep all existing tests passing.
+"""Student dashboard blueprint for P6B Round 2."""
+
+import logging
+
+from flask import Blueprint, jsonify
+from flask_login import current_user
+
+from app.security.decorators import roles_required
+
+logger = logging.getLogger(__name__)
+
+student_bp = Blueprint("student", __name__, url_prefix="/student")
+
+
+@student_bp.route("/dashboard")
+@roles_required("student")
+def dashboard():
+    logger.info("Student dashboard accessed: user_id=%s", getattr(current_user, "id", None))
+    return jsonify(
+        {
+            "role": "student",
+            "user_id": current_user.id,
+            "display_name": getattr(current_user, "display_name", current_user.username),
+        }
+    ), 200

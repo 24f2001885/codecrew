@@ -147,6 +147,11 @@ def create_app(config_name=None):
     from app.routes.auth import auth_bp
     from app.routes.coder import coder_bp
 
+    # P6B R2 blueprints:
+    from app.routes.accounts import accounts_bp
+    from app.routes.buyer import buyer_bp
+    from app.routes.student import student_bp
+
     # P7 blueprints:
     from app.routes.coder_auth import coder_auth_bp
 
@@ -160,8 +165,11 @@ def create_app(config_name=None):
     from app.routes.requests import requests_bp
 
     flask_app.register_blueprint(public_bp)
+    flask_app.register_blueprint(accounts_bp)
     flask_app.register_blueprint(auth_bp)
     flask_app.register_blueprint(admin_bp)
+    flask_app.register_blueprint(buyer_bp)
+    flask_app.register_blueprint(student_bp)
     flask_app.register_blueprint(contact_bp)
     flask_app.register_blueprint(requests_bp)
     limiter.limit("120 per minute")(api_bp)
@@ -171,10 +179,44 @@ def create_app(config_name=None):
     flask_app.register_blueprint(join_bp)
     flask_app.register_blueprint(notifications_bp)
 
+    # Optional files blueprint (registered when present)
+    try:
+        from app.routes.files import files_bp
+
+        flask_app.register_blueprint(files_bp)
+    except ImportError:
+        pass
+
+    # Register P6B R2 user loader: "user:<id>:<session_version>"
+    @login_manager.user_loader
+    def load_user(user_id):
+        if not user_id or not isinstance(user_id, str):
+            return None
+        parts = user_id.split(":")
+        if len(parts) != 3 or parts[0] != "user":
+            return None
+        uid, version_str = parts[1], parts[2]
+        try:
+            session_version = int(version_str)
+        except ValueError:
+            return None
+        from app.models.user import User
+
+        user = db.session.get(User, uid, populate_existing=True)
+        if user is None:
+            return None
+        if user.status != "active":
+            return None
+        if int(user.session_version or 1) != session_version:
+            return None
+        return user
+
     # Register CLI commands
     from app.cli import register_cli_commands
+    from app.services.migrate_admin import register_move_admin_command
 
     register_cli_commands(flask_app)
+    register_move_admin_command(flask_app)
 
     # Ensure models are loaded for SQLAlchemy & auto-create tables if missing
     with flask_app.app_context():

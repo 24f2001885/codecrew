@@ -121,7 +121,7 @@ class User(UserMixin, db.Model):
         )
 
     def get_id(self):
-        return f"user:{self.id}"
+        return f"user:{self.id}:{self.session_version}"
 
     def __repr__(self):
         return f"<User username={self.username!r} status={self.status!r}>"

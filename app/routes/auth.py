@@ -1,60 +1,115 @@
-from flask import Blueprint, render_template, redirect, url_for, flash, request
-from flask_login import login_user, logout_user, login_required, current_user
-from app.extensions import db, login_manager, limiter
-from app.models.admin_user import AdminUser
-from app.forms.auth_forms import LoginForm, ForgotPasswordForm, ResetPasswordForm
-from app.services.tokens import make_token, read_token, fingerprint, max_age_for
+"""Admin authentication routes for P6B Round 2."""
+
+import logging
+
+from flask import Blueprint, flash, redirect, render_template, request, session, url_for
+from flask_login import current_user, login_user, logout_user
+from sqlalchemy import func
+
+from app.extensions import db, limiter
+from app.forms.auth_forms import ForgotPasswordForm, LoginForm, ResetPasswordForm
+from app.models.user import User
+from app.models.user_role import UserRole
+from app.security.totp import decrypt_secret, verify_totp
+from app.services.auth import AuthError, consume_token, issue_token
 from app.services.mailer import send_password_reset_email
+
+logger = logging.getLogger(__name__)
 
 auth_bp = Blueprint("auth", __name__, url_prefix="/admin")
 
 
-@login_manager.user_loader
-def load_user(user_id):
+def _find_admin_user(identifier: str) -> User | None:
+    """Find an active User who holds the 'admin' role.
+
+    If no User exists yet but a legacy AdminUser row matches, mirror it into
+    users with the same id and password_hash so session cookies use the new
+    `user:<id>:<session_version>` format while keeping admin_users intact.
     """
-    Namespaced user loader: splits user_id on ':'.
-    'admin:<id>' -> AdminUser.query.get(id)
-    'coder:<id>' -> CoderUser.query.get(id) if active (once CoderUser exists in P7)
-    Unknown prefix or missing user returns None.
-    """
-    if not user_id or ":" not in user_id:
+    if not identifier:
+        return None
+    norm = identifier.strip().lower()
+    user = (
+        User.query.join(UserRole, User.id == UserRole.user_id)
+        .filter(
+            UserRole.role == "admin",
+            (func.lower(User.username) == norm) | (func.lower(User.email) == norm),
+        )
+        .first()
+    )
+    if user is not None:
+        return user
+
+    from app.models.admin_user import AdminUser
+
+    legacy = AdminUser.query.filter(func.lower(AdminUser.username) == norm).first()
+    if legacy is None:
         return None
 
-    prefix, actual_id = user_id.split(":", 1)
-    if prefix == "admin":
-        return db.session.get(AdminUser, actual_id)
-    elif prefix == "coder":
-        try:
-            from app.models.coder_user import CoderUser
-            coder = db.session.get(CoderUser, actual_id, populate_existing=True)
-            if coder and getattr(coder, "status", None) == "active":
-                return coder
-            return None
-        except (ImportError, Exception):
-            return None
-    return None
+    existing = db.session.get(User, legacy.id)
+    if existing is not None:
+        if not any(r.role == "admin" for r in existing.roles):
+            db.session.add(UserRole(user_id=existing.id, role="admin"))
+            db.session.commit()
+        return existing
+
+    mirrored = User(
+        id=legacy.id,
+        email=f"{legacy.username.lower()}@admin.local",
+        username=legacy.username,
+        display_name="Super Admin",
+        password_hash=legacy.password_hash,
+        status="active",
+        session_version=1,
+    )
+    db.session.add(mirrored)
+    db.session.flush()
+    db.session.add(UserRole(user_id=mirrored.id, role="admin"))
+    db.session.commit()
+    logger.info("Mirrored legacy AdminUser id=%s into users on login.", legacy.id)
+    return mirrored
 
 
 @auth_bp.route("/login", methods=["GET", "POST"])
 @limiter.limit("10 per minute", methods=["POST"])
 def login():
     if current_user.is_authenticated:
-        if getattr(current_user, "role", None) == "super_admin":
+        has_admin = any(getattr(r, "role", None) == "admin" for r in getattr(current_user, "roles", []))
+        if has_admin:
             return redirect(url_for("admin.dashboard"))
         return redirect(url_for("public.index"))
 
     form = LoginForm()
     if form.validate_on_submit():
-        user = AdminUser.query.filter_by(username=form.username.data.strip()).first()
-        if user and user.check_password(form.password.data):
-            # Log out first so browser holds only one identity
+        user = _find_admin_user(form.username.data.strip())
+        if user and user.status == "active" and user.check_password(form.password.data):
+            if user.totp_secret_encrypted:
+                totp_input = (request.form.get("totp_code") or "").strip()
+                if not totp_input:
+                    session["pending_admin_id"] = user.id
+                    flash("Please enter your TOTP code to complete sign-in.", "info")
+                    return render_template("admin/login.html", form=form, require_totp=True)
+                try:
+                    secret = decrypt_secret(user.totp_secret_encrypted)
+                except ValueError:
+                    logger.error("Failed to decrypt TOTP secret for admin user_id=%s", user.id)
+                    flash("Authentication configuration error. Contact support.", "danger")
+                    return render_template("admin/login.html", form=form), 500
+                if not verify_totp(secret, totp_input):
+                    logger.warning("Admin TOTP verification failed for user_id=%s", user.id)
+                    flash("Invalid TOTP code.", "danger")
+                    return render_template("admin/login.html", form=form, require_totp=True), 401
+
+            session.pop("pending_admin_id", None)
             logout_user()
             login_user(user)
+            logger.info("Admin signed in: user_id=%s", user.id)
             flash("Welcome back!", "success")
             next_page = request.args.get("next")
             if next_page and next_page.startswith("/"):
                 return redirect(next_page)
             return redirect(url_for("admin.dashboard"))
+        logger.warning("Failed admin login attempt.")
         flash("Invalid username or password.", "danger")
 
     return render_template("admin/login.html", form=form)
@@ -63,6 +118,7 @@ def login():
 @auth_bp.route("/logout", methods=["GET", "POST"])
 def logout():
     logout_user()
+    session.pop("pending_admin_id", None)
     flash("You have been logged out.", "info")
     return redirect(url_for("auth.login"))
 
@@ -75,11 +131,17 @@ def forgot_password():
 
     form = ForgotPasswordForm()
     if form.validate_on_submit():
-        admin = AdminUser.query.filter_by(username=form.username.data.strip()).first()
+        admin = _find_admin_user(form.username.data.strip())
         if admin:
-            token = make_token("admin_reset", {"id": admin.id, "fp": fingerprint(admin.password_hash)})
-            reset_url = url_for("auth.reset_password", token=token, _external=True)
-            send_password_reset_email(admin, reset_url)
+            try:
+                token = issue_token(admin, "reset")
+                db.session.commit()
+                reset_url = url_for("auth.reset_password", token=token, _external=True)
+                send_password_reset_email(admin, reset_url)
+                logger.info("Admin password reset token issued for user_id=%s", admin.id)
+            except AuthError as exc:
+                db.session.rollback()
+                logger.warning("Admin reset token issuance failed: %s", exc)
 
         # Generic flash message regardless of whether user exists
         flash("If that account exists, a reset link has been sent to the administrator email.", "info")
@@ -93,28 +155,41 @@ def reset_password(token):
     if current_user.is_authenticated:
         return redirect(url_for("admin.dashboard"))
 
-    max_age = max_age_for("admin_reset")
-    payload = read_token("admin_reset", token, max_age=max_age)
-
-    if not payload or not isinstance(payload, dict) or "id" not in payload or "fp" not in payload:
-        flash("The password reset link is invalid or has expired.", "danger")
-        return redirect(url_for("auth.forgot_password"))
-
-    admin = db.session.get(AdminUser, payload["id"])
-    if not admin:
-        flash("The account associated with this reset link no longer exists.", "danger")
-        return redirect(url_for("auth.forgot_password"))
-
-    # Single-use enforcement: verify fingerprint matches current password hash
-    if fingerprint(admin.password_hash) != payload["fp"]:
-        flash("This reset link has already been used. Please request a new one.", "danger")
-        return redirect(url_for("auth.forgot_password"))
-
     form = ResetPasswordForm()
     if form.validate_on_submit():
-        admin.set_password(form.password.data)
-        db.session.commit()
-        flash("Your password has been successfully reset. Please log in with your new password.", "success")
-        return redirect(url_for("auth.login"))
+        try:
+            token_record = consume_token(token, "reset")
+            admin = db.session.get(User, token_record.user_id)
+            if not admin:
+                db.session.rollback()
+                flash("The account associated with this reset link no longer exists.", "danger")
+                return redirect(url_for("auth.forgot_password"))
+            admin.set_password(form.password.data)
+            admin.session_version = (admin.session_version or 1) + 1
+            db.session.commit()
+            logger.info("Admin password reset completed for user_id=%s", admin.id)
+            flash("Your password has been successfully reset. Please log in with your new password.", "success")
+            return redirect(url_for("auth.login"))
+        except AuthError as exc:
+            db.session.rollback()
+            # Compatibility fallback for legacy signed admin_reset tokens
+            from app.models.admin_user import AdminUser
+            from app.services.tokens import fingerprint, max_age_for, read_token
+
+            payload = read_token("admin_reset", token, max_age=max_age_for("admin_reset"))
+            if payload and isinstance(payload, dict) and "id" in payload and "fp" in payload:
+                legacy_admin = db.session.get(AdminUser, payload["id"])
+                if legacy_admin and fingerprint(legacy_admin.password_hash) == payload["fp"]:
+                    legacy_admin.set_password(form.password.data)
+                    mirrored = db.session.get(User, legacy_admin.id)
+                    if mirrored:
+                        mirrored.set_password(form.password.data)
+                        mirrored.session_version = (mirrored.session_version or 1) + 1
+                    db.session.commit()
+                    flash("Your password has been successfully reset. Please log in with your new password.", "success")
+                    return redirect(url_for("auth.login"))
+            logger.warning("Admin password reset failed: %s", exc)
+            flash("The password reset link is invalid, already used, or has expired.", "danger")
+            return redirect(url_for("auth.forgot_password"))
 
     return render_template("admin/reset_password.html", form=form, token=token)

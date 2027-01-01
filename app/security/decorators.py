@@ -1,69 +1,123 @@
+"""Role-based access control decorators for P6B Round 2."""
+
+import logging
 from functools import wraps
-from flask import redirect, url_for, abort, request, flash
+
+from flask import abort, redirect, request, url_for
 from flask_login import current_user
-from werkzeug.routing import BuildError
+
+logger = logging.getLogger(__name__)
 
 
-def _check_super_admin():
-    if not current_user.is_authenticated:
-        return redirect(url_for("auth.login", next=request.path))
-    if getattr(current_user, "role", None) != "super_admin":
-        abort(403)
-    return None
-
-
-def _check_coder():
-    if not current_user.is_authenticated:
+def _user_role_names(user) -> set[str]:
+    """Return the set of role names assigned to a User (or legacy role attr)."""
+    roles = set()
+    rel = getattr(user, "roles", None)
+    if rel is not None:
         try:
-            return redirect(url_for("coder_auth.login", next=request.path))
-        except BuildError:
-            return redirect(url_for("auth.login", next=request.path))
-    if getattr(current_user, "role", None) != "coder":
-        abort(403)
-    if getattr(current_user, "status", None) != "active":
-        try:
-            return redirect(url_for("coder_auth.login", next=request.path))
-        except BuildError:
-            return redirect(url_for("auth.login", next=request.path))
-    return None
+            for r in rel:
+                name = getattr(r, "role", None)
+                if name:
+                    roles.add(name)
+        except TypeError:
+            pass
+    legacy_role = getattr(user, "role", None)
+    if legacy_role:
+        roles.add("admin" if legacy_role == "super_admin" else legacy_role)
+    return roles
+
+
+def roles_required(*required_roles):
+    """Ensure current_user is authenticated, active, and has one of required_roles."""
+    allowed = set(required_roles)
+
+    def decorator(view):
+        @wraps(view)
+        def decorated_view(*args, **kwargs):
+            if not current_user.is_authenticated:
+                return redirect(url_for("accounts.login", next=request.path))
+            status = getattr(current_user, "status", None)
+            if status is not None and status != "active":
+                logger.warning(
+                    "Denied access to inactive user_id=%s status=%s",
+                    getattr(current_user, "id", None),
+                    status,
+                )
+                abort(403)
+            user_roles = _user_role_names(current_user)
+            if not user_roles.intersection(allowed):
+                logger.warning(
+                    "Denied access to user_id=%s roles=%s required=%s path=%s",
+                    getattr(current_user, "id", None),
+                    sorted(user_roles),
+                    sorted(allowed),
+                    request.path,
+                )
+                abort(403)
+            return view(*args, **kwargs)
+
+        return decorated_view
+
+    return decorator
 
 
 def super_admin_required(view):
-    """
-    Ensures current_user is authenticated and has role 'super_admin'.
-    Redirects unauthenticated users to auth.login with next parameter.
-    Aborts with HTTP 403 if authenticated but not super_admin.
-    """
+    """Alias for admin role guard so existing admin routes continue to work."""
     @wraps(view)
     def decorated_view(*args, **kwargs):
-        check = _check_super_admin()
-        if check is not None:
-            return check
+        if not current_user.is_authenticated:
+            return redirect(url_for("auth.login", next=request.path))
+        user_roles = _user_role_names(current_user)
+        if "admin" not in user_roles:
+            logger.warning(
+                "Denied admin access to user_id=%s path=%s",
+                getattr(current_user, "id", None),
+                request.path,
+            )
+            abort(403)
         return view(*args, **kwargs)
+
     return decorated_view
 
 
 def coder_required(view):
-    """
-    Ensures current_user is authenticated and has role 'coder'.
-    Redirects unauthenticated users to coder_auth.login (or auth.login).
-    Aborts with HTTP 403 if authenticated but not coder.
+    """Ensure current_user is authenticated, active, and has role 'coder'.
+
+    Redirects unauthenticated users to coder_auth.login (falling back to accounts.login).
     """
     @wraps(view)
     def decorated_view(*args, **kwargs):
-        check = _check_coder()
-        if check is not None:
-            return check
+        if not current_user.is_authenticated:
+            from werkzeug.routing import BuildError
+
+            try:
+                return redirect(url_for("coder_auth.login", next=request.path))
+            except BuildError:
+                return redirect(url_for("accounts.login", next=request.path))
+        status = getattr(current_user, "status", None)
+        if status is not None and status != "active":
+            logger.warning(
+                "Denied coder access to inactive user_id=%s status=%s",
+                getattr(current_user, "id", None),
+                status,
+            )
+            abort(403)
+        user_roles = _user_role_names(current_user)
+        if "coder" not in user_roles:
+            logger.warning(
+                "Denied coder access to user_id=%s roles=%s path=%s",
+                getattr(current_user, "id", None),
+                sorted(user_roles),
+                request.path,
+            )
+            abort(403)
         return view(*args, **kwargs)
+
     return decorated_view
 
 
 def apply_guard_to_blueprint(blueprint, guard, allow_endpoints=()):
-    """
-    Registers a blueprint.before_request hook that enforces the specified guard
-    on every route unless the endpoint is listed in allow_endpoints.
-    Matches either full endpoint name (e.g. 'auth.login') or short name (e.g. 'login').
-    """
+    """Register a blueprint.before_request hook enforcing `guard`."""
     @blueprint.before_request
     def blueprint_guard():
         endpoint = request.endpoint

@@ -113,3 +113,12 @@ def serialize_request_for_coder(request_obj, grant_obj):
         data["company"] = None
 
     return data
+
+
+def granted_request_for_coder(coder, request_id):
+    """Return an allow-list dict for a granted project request, or abort 404.
+
+    Never exposes `internal_notes` or ungranted contact details.
+    """
+    request_obj, grant_obj = get_granted_request_or_404(coder, request_id)
+    return serialize_request_for_coder(request_obj, grant_obj)
