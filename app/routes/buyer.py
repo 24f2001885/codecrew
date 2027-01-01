@@ -16,10 +16,13 @@ buyer_bp = Blueprint("buyer", __name__, url_prefix="/buyer")
 @roles_required("buyer")
 def dashboard():
     logger.info("Buyer dashboard accessed: user_id=%s", getattr(current_user, "id", None))
-    return jsonify(
-        {
-            "role": "buyer",
-            "user_id": current_user.id,
-            "display_name": getattr(current_user, "display_name", current_user.username),
-        }
-    ), 200
+    return (
+        jsonify(
+            {
+                "role": "buyer",
+                "user_id": current_user.id,
+                "display_name": getattr(current_user, "display_name", current_user.username),
+            }
+        ),
+        200,
+    )

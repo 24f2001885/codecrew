@@ -16,10 +16,13 @@ student_bp = Blueprint("student", __name__, url_prefix="/student")
 @roles_required("student")
 def dashboard():
     logger.info("Student dashboard accessed: user_id=%s", getattr(current_user, "id", None))
-    return jsonify(
-        {
-            "role": "student",
-            "user_id": current_user.id,
-            "display_name": getattr(current_user, "display_name", current_user.username),
-        }
-    ), 200
+    return (
+        jsonify(
+            {
+                "role": "student",
+                "user_id": current_user.id,
+                "display_name": getattr(current_user, "display_name", current_user.username),
+            }
+        ),
+        200,
+    )
