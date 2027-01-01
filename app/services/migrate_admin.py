@@ -23,9 +23,7 @@ def move_admin_to_users(email: str | None = None) -> tuple[User, bool]:
     seed_email = (email or os.environ.get("ADMIN_SEED_EMAIL") or "").strip().lower()
     if not seed_email:
         logger.error("move-admin failed: ADMIN_SEED_EMAIL is missing.")
-        raise click.ClickException(
-            "ADMIN_SEED_EMAIL is required to migrate the admin account into users."
-        )
+        raise click.ClickException("ADMIN_SEED_EMAIL is required to migrate the admin account into users.")
 
     admin = AdminUser.query.order_by(AdminUser.created_at.asc()).first()
     if admin is None:
@@ -34,9 +32,7 @@ def move_admin_to_users(email: str | None = None) -> tuple[User, bool]:
 
     existing = db.session.get(User, admin.id)
     if existing is not None:
-        has_admin_role = (
-            UserRole.query.filter_by(user_id=existing.id, role="admin").first() is not None
-        )
+        has_admin_role = UserRole.query.filter_by(user_id=existing.id, role="admin").first() is not None
         if not has_admin_role:
             db.session.add(UserRole(user_id=existing.id, role="admin"))
             db.session.commit()
