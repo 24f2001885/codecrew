@@ -25,13 +25,9 @@ def send_mail_job(
         from app.services.mailer import send_email
 
         if extra_headers is None:
-            result = send_email(
-                subject, recipients, text_body, html_body
-            )
+            result = send_email(subject, recipients, text_body, html_body)
         else:
-            result = send_email(
-                subject, recipients, text_body, html_body, extra_headers
-            )
+            result = send_email(subject, recipients, text_body, html_body, extra_headers)
 
         if not result:
             raise RuntimeError("Email delivery failed.")

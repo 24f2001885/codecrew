@@ -152,13 +152,13 @@ def create_app(config_name=None):
 
     # P4 blueprints (lead-capture):
     from app.routes.contact import contact_bp
+    from app.routes.files import files_bp
 
     # P8 blueprint:
     from app.routes.join import join_bp
     from app.routes.notifications import notifications_bp
     from app.routes.public import public_bp
     from app.routes.requests import requests_bp
-    from app.routes.files import files_bp
 
     flask_app.register_blueprint(public_bp)
     flask_app.register_blueprint(auth_bp)
@@ -178,6 +178,7 @@ def create_app(config_name=None):
 
     register_cli_commands(flask_app)
     from app.services.files import register_cli as register_file_cli
+
     register_file_cli(flask_app)
 
     # Ensure models are loaded for SQLAlchemy.
@@ -185,10 +186,7 @@ def create_app(config_name=None):
     with flask_app.app_context():
         from app import models as _models  # noqa: F401
 
-        skip_auto_create = (
-            os.environ.get("FLASK_SKIP_DB_CREATE_ALL", "").strip().lower()
-            in {"1", "true", "yes"}
-        )
+        skip_auto_create = os.environ.get("FLASK_SKIP_DB_CREATE_ALL", "").strip().lower() in {"1", "true", "yes"}
 
         if not skip_auto_create:
             try:

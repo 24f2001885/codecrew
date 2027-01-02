@@ -125,8 +125,7 @@ def _queue_email(
 
     except Exception as exc:
         logger.error(
-            "Email queue operation failed "
-            "(operation=%s, error_type=%s).",
+            "Email queue operation failed " "(operation=%s, error_type=%s).",
             operation,
             type(exc).__name__,
         )
@@ -173,11 +172,7 @@ def send_contact_notification(contact_message):
         "admin@codecrews.example",
     )
 
-    group_name = (
-        contact_message.group.name
-        if contact_message.group
-        else "CodeCrews"
-    )
+    group_name = contact_message.group.name if contact_message.group else "CodeCrews"
 
     subject = f"New Contact Message — {group_name}"
 
@@ -312,9 +307,7 @@ def send_coder_password_reset(coder, token):
     except Exception:
         reset_url = f"/coder/reset-password/{token}"
 
-    max_age_min = (
-        current_app.config.get("RESET_TOKEN_MAX_AGE", 3600) // 60
-    )
+    max_age_min = current_app.config.get("RESET_TOKEN_MAX_AGE", 3600) // 60
 
     subject = "CodeCrews Coder Password Reset"
 
@@ -361,11 +354,7 @@ def send_opportunity_assigned(coder, grant):
     except Exception:
         opp_url = f"/coder/opportunities/{grant.request_id}"
 
-    scope_label = (
-        "Brief Only"
-        if grant.scope == "brief_only"
-        else "Brief & Contact Details"
-    )
+    scope_label = "Brief Only" if grant.scope == "brief_only" else "Brief & Contact Details"
 
     subject = "New Project Opportunity Assigned — CodeCrews"
 
@@ -401,10 +390,7 @@ def send_application_verify(application, verify_url):
 
     subject = "Verify Your Email — CodeCrews Coder Pool"
 
-    max_age_days = (
-        current_app.config.get("APPLICATION_VERIFY_MAX_AGE", 604800)
-        // 86400
-    )
+    max_age_days = current_app.config.get("APPLICATION_VERIFY_MAX_AGE", 604800) // 86400
 
     body = render_template(
         "emails/application_verify.txt",
@@ -441,9 +427,7 @@ def send_application_new_admin(application):
         "admin@codecrews.example",
     )
 
-    subject = (
-        f"New Verified Coder Application — {application.name}"
-    )
+    subject = f"New Verified Coder Application — {application.name}"
 
     try:
         inbox_url = url_for(
@@ -452,9 +436,7 @@ def send_application_new_admin(application):
             _external=True,
         )
     except Exception:
-        inbox_url = (
-            f"/admin/coder-applications/{application.id}"
-        )
+        inbox_url = f"/admin/coder-applications/{application.id}"
 
     body = render_template(
         "emails/application_new_admin.txt",
