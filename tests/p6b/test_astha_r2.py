@@ -1,7 +1,6 @@
 """Round 2 tests for file backfill, download access, queued mail and notifications."""
 
 import hashlib
-from pathlib import Path
 from types import SimpleNamespace
 
 import app.jobs.queue as queue_service
@@ -9,11 +8,11 @@ import app.services.files as file_service
 import app.services.mailer as mailer_service
 import app.services.notify as notify_service
 from app.extensions import db
+from app.jobs.mail import send_mail_job
 from app.models.file import File
 from app.models.notification import Notification, NotificationPreference
 from app.models.project_request import ProjectRequest
 from app.models.user import User
-from app.jobs.mail import send_mail_job
 
 
 def create_user(suffix):

@@ -7,7 +7,7 @@ from flask_login import current_user
 
 from app.extensions import db
 from app.models.file import File
-from app.services.files import can_download, _storage_path
+from app.services.files import _storage_path, can_download
 
 logger = logging.getLogger(__name__)
 

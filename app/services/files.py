@@ -7,18 +7,16 @@ import mimetypes
 import os
 import re
 import uuid
-
 from pathlib import Path, PurePosixPath
 
 import click
-
 from flask import current_app
 from werkzeug.utils import secure_filename
 
 from app.extensions import db
+from app.models.coder_user import CoderUser
 from app.models.file import File
 from app.models.project_request import ProjectRequest
-from app.models.coder_user import CoderUser
 from app.models.request_access_grant import RequestAccessGrant
 from app.services.private_files import private_root
 from app.services.scan import scan
@@ -76,8 +74,8 @@ def _storage_path(storage_key):
 
     try:
         target.relative_to(root)
-    except ValueError:
-        raise ValueError("Storage path escapes private directory.")
+    except ValueError as exc:
+        raise ValueError("Storage path escapes private directory.") from exc
 
     return target
 
