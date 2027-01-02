@@ -54,19 +54,12 @@ def _storage_path(storage_key):
     Reject absolute paths and directory traversal.
     """
 
-    if (
-        not isinstance(storage_key, str)
-        or not storage_key
-        or "\\" in storage_key
-        or "\x00" in storage_key
-    ):
+    if not isinstance(storage_key, str) or not storage_key or "\\" in storage_key or "\x00" in storage_key:
         raise ValueError("Invalid storage key.")
 
     key = PurePosixPath(storage_key)
 
-    if key.is_absolute() or any(
-        part in {"", ".", ".."} for part in key.parts
-    ):
+    if key.is_absolute() or any(part in {"", ".", ".."} for part in key.parts):
         raise ValueError("Invalid storage key.")
 
     root = private_root().resolve()
@@ -133,11 +126,7 @@ def store(file_storage, purpose, owner_id=None):
     original_name = file_storage.filename.strip()
     original_name = original_name.replace("\\", "/").rsplit("/", 1)[-1]
 
-    original_name = "".join(
-        character
-        for character in original_name
-        if character >= " " and character != "\x7f"
-    )[:255]
+    original_name = "".join(character for character in original_name if character >= " " and character != "\x7f")[:255]
 
     if not original_name:
         raise UploadError("Invalid filename.")
@@ -189,9 +178,7 @@ def store(file_storage, purpose, owner_id=None):
                 size_bytes += len(chunk)
 
                 if size_bytes > max_bytes:
-                    raise UploadError(
-                        f"File exceeds the {max_bytes}-byte limit."
-                    )
+                    raise UploadError(f"File exceeds the {max_bytes}-byte limit.")
 
                 digest.update(chunk)
                 output.write(chunk)
@@ -258,9 +245,7 @@ def _get_project_request(file_record):
     if not hasattr(ProjectRequest, "attachment_file_id"):
         return None
 
-    return ProjectRequest.query.filter_by(
-        attachment_file_id=file_record.id
-    ).first()
+    return ProjectRequest.query.filter_by(attachment_file_id=file_record.id).first()
 
 
 def can_download(
@@ -335,11 +320,7 @@ def can_download(
         None,
     )
 
-    if (
-        user_table == "users"
-        and file_record.owner_id is not None
-        and str(file_record.owner_id) == str(user_id)
-    ):
+    if user_table == "users" and file_record.owner_id is not None and str(file_record.owner_id) == str(user_id):
         return True
 
     # Coder permission check.
@@ -355,22 +336,12 @@ def can_download(
     if not project_request:
         return False
 
-    if (
-        getattr(project_request, "attachment_file_id", None)
-        != file_record.id
-    ):
+    if getattr(project_request, "attachment_file_id", None) != file_record.id:
         return False
 
     from app.services.access import active_grants_query
 
-    grant = (
-        active_grants_query(user.id)
-        .filter(
-            RequestAccessGrant.project_request_id
-            == project_request.id
-        )
-        .first()
-    )
+    grant = active_grants_query(user.id).filter(RequestAccessGrant.project_request_id == project_request.id).first()
 
     return grant is not None
 
@@ -404,10 +375,7 @@ def backfill_files():
     """
 
     if not hasattr(ProjectRequest, "attachment_file_id"):
-        raise RuntimeError(
-            "ProjectRequest.attachment_file_id must be added "
-            "before running flask backfill-files."
-        )
+        raise RuntimeError("ProjectRequest.attachment_file_id must be added " "before running flask backfill-files.")
 
     stats = {
         "converted": 0,
@@ -417,23 +385,17 @@ def backfill_files():
         "failed": 0,
     }
 
-    requests = ProjectRequest.query.filter(
-        ProjectRequest.attachment_path.isnot(None)
-    ).all()
+    requests = ProjectRequest.query.filter(ProjectRequest.attachment_path.isnot(None)).all()
 
     for project_request in requests:
-
         try:
-            storage_key, path = _legacy_attachment_path(
-                project_request.attachment_path
-            )
+            storage_key, path = _legacy_attachment_path(project_request.attachment_path)
 
             if not path.is_file():
                 stats["missing"] += 1
 
                 logger.warning(
-                    "Legacy attachment is missing "
-                    "(project_request_id=%s).",
+                    "Legacy attachment is missing " "(project_request_id=%s).",
                     project_request.id,
                 )
                 continue
@@ -442,7 +404,6 @@ def backfill_files():
             size_bytes = path.stat().st_size
 
             with db.session.begin_nested():
-
                 # Reuse the existing association when possible.
                 if project_request.attachment_file_id:
                     linked_file = db.session.get(
@@ -455,8 +416,7 @@ def backfill_files():
                 if linked_file:
                     if linked_file.storage_key != storage_key:
                         logger.warning(
-                            "Existing file association differs from "
-                            "legacy attachment (project_request_id=%s).",
+                            "Existing file association differs from " "legacy attachment (project_request_id=%s).",
                             project_request.id,
                         )
                         stats["failed"] += 1
@@ -466,15 +426,10 @@ def backfill_files():
                     stats["already_linked"] += 1
 
                 else:
-                    file_record = File.query.filter_by(
-                        storage_key=storage_key
-                    ).first()
+                    file_record = File.query.filter_by(storage_key=storage_key).first()
 
                     if file_record is None:
-                        mime_type = (
-                            mimetypes.guess_type(storage_key)[0]
-                            or "application/octet-stream"
-                        )
+                        mime_type = mimetypes.guess_type(storage_key)[0] or "application/octet-stream"
 
                         file_record = File(
                             owner_id=None,
@@ -508,8 +463,7 @@ def backfill_files():
                     stats["checksum_mismatch"] += 1
 
                     logger.error(
-                        "Backfill checksum mismatch (file_id=%s, "
-                        "project_request_id=%s).",
+                        "Backfill checksum mismatch (file_id=%s, " "project_request_id=%s).",
                         file_record.id,
                         project_request.id,
                     )
@@ -526,8 +480,7 @@ def backfill_files():
             stats["failed"] += 1
 
             logger.error(
-                "Attachment backfill failed "
-                "(project_request_id=%s, error_type=%s).",
+                "Attachment backfill failed " "(project_request_id=%s, error_type=%s).",
                 project_request.id,
                 type(exc).__name__,
             )

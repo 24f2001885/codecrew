@@ -30,8 +30,7 @@ def notify(user, type, title, link):
 
     if not user_id or not notification_type or not notification_title:
         logger.warning(
-            "Notification skipped because required input is missing "
-            "(has_user=%s, has_type=%s, has_title=%s).",
+            "Notification skipped because required input is missing " "(has_user=%s, has_type=%s, has_title=%s).",
             bool(user_id),
             bool(notification_type),
             bool(notification_title),
@@ -67,8 +66,7 @@ def notify(user, type, title, link):
 
     except Exception as exc:
         logger.error(
-            "Notification creation failed "
-            "(user_id=%s, notification_type=%s, error_type=%s).",
+            "Notification creation failed " "(user_id=%s, notification_type=%s, error_type=%s).",
             user_id,
             notification_type,
             type(exc).__name__,

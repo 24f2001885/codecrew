@@ -1,5 +1,3 @@
-
-
 """Private file metadata model."""
 
 import uuid
@@ -91,8 +89,4 @@ class File(db.Model):
     )
 
     def __repr__(self):
-        return (
-            f"<File id={self.id!r} "
-            f"name={self.original_name!r} "
-            f"status={self.scan_status!r}>"
-        )
+        return f"<File id={self.id!r} " f"name={self.original_name!r} " f"status={self.scan_status!r}>"

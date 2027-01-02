@@ -1,4 +1,3 @@
-
 """Notification and notification preference models."""
 
 import uuid
@@ -62,11 +61,7 @@ class Notification(db.Model):
     )
 
     def __repr__(self):
-        return (
-            f"<Notification id={self.id!r} "
-            f"user_id={self.user_id!r} "
-            f"type={self.type!r}>"
-        )
+        return f"<Notification id={self.id!r} " f"user_id={self.user_id!r} " f"type={self.type!r}>"
 
 
 class NotificationPreference(db.Model):

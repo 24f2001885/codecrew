@@ -109,9 +109,7 @@ def test_backfill_files_is_idempotent(app, tmp_path, monkeypatch):
 # ---------------------------------------------------------
 
 
-def test_file_download_is_allowed_for_owner_only(
-    app, tmp_path, monkeypatch
-):
+def test_file_download_is_allowed_for_owner_only(app, tmp_path, monkeypatch):
     stored_path = tmp_path / "owner-file.pdf"
     stored_path.write_bytes(b"%PDF-1.4 private owner file")
 
@@ -136,9 +134,7 @@ def test_file_download_is_allowed_for_owner_only(
         assert file_service.can_download(record) is False
 
 
-def test_infected_file_cannot_be_downloaded_even_by_admin(
-    app, tmp_path, monkeypatch
-):
+def test_infected_file_cannot_be_downloaded_even_by_admin(app, tmp_path, monkeypatch):
     stored_path = tmp_path / "infected-file.pdf"
     stored_path.write_bytes(b"%PDF-1.4 infected test file")
 
@@ -187,9 +183,7 @@ def test_password_reset_mail_is_queued(app, monkeypatch):
 
     assert captured["job"] is send_mail_job
 
-    subject, recipients, text_body, html_body, extra_headers = (
-        captured["args"]
-    )
+    subject, recipients, text_body, html_body, extra_headers = captured["args"]
 
     assert "Password Reset" in subject
     assert recipients == [

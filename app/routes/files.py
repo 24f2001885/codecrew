@@ -37,8 +37,7 @@ def download_file(file_id):
         )
     except Exception as exc:
         logger.error(
-            "File authorization check failed "
-            "(file_id=%s, error_type=%s).",
+            "File authorization check failed " "(file_id=%s, error_type=%s).",
             file_id,
             type(exc).__name__,
         )
@@ -67,8 +66,7 @@ def download_file(file_id):
 
     except (OSError, ValueError) as exc:
         logger.error(
-            "File download failed "
-            "(file_id=%s, error_type=%s).",
+            "File download failed " "(file_id=%s, error_type=%s).",
             file_id,
             type(exc).__name__,
         )
