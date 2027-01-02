@@ -1,4 +1,17 @@
-version: "3.9"
+x-app-environment: &app-environment
+  FLASK_ENV: development
+  DATABASE_URL: postgresql://codecrews:codecrews@db:5432/codecrews
+  REDIS_URL: redis://valkey:6379/0
+  CLAMAV_HOST: clamav
+  CLAMAV_PORT: "3310"
+  CLAMAV_TIMEOUT: "10"
+  MAIL_SERVER: mailhog
+  MAIL_PORT: "1025"
+  MAIL_USE_TLS: "false"
+  MAIL_USERNAME: ""
+  MAIL_PASSWORD: ""
+  MAIL_DEFAULT_SENDER: noreply@codecrews.example
+  MAIL_SUPPRESS_SEND: "false"
 
 services:
   web:
@@ -6,17 +19,79 @@ services:
     command: flask --app wsgi:app run --host=0.0.0.0 --port=5000 --debug
     volumes:
       - .:/code
-      # Private upload volume: confidential request attachments and applicant resumes.
-      # This folder must never be served as static files.
       - private_uploads:/code/instance/private_uploads
     ports:
       - "5000:5000"
     env_file:
       - .env
-    environment:
-      - FLASK_ENV=development
+    environment: *app-environment
     depends_on:
-      - db
+      db:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
+      clamav:
+        condition: service_started
+      mailhog:
+        condition: service_started
+
+  worker:
+    build: .
+    command: rq worker --url redis://valkey:6379/0 default
+    volumes:
+      - .:/code
+      - private_uploads:/code/instance/private_uploads
+    env_file:
+      - .env
+    environment: *app-environment
+    depends_on:
+      db:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
+      mailhog:
+        condition: service_started
+    healthcheck:
+      disable: true
+
+  scheduler:
+    build: .
+    command: rqscheduler --host valkey --port 6379 --db 0
+    volumes:
+      - .:/code
+    env_file:
+      - .env
+    environment: *app-environment
+    depends_on:
+      valkey:
+        condition: service_healthy
+    healthcheck:
+      disable: true
+
+  valkey:
+    image: valkey/valkey:8-alpine
+    restart: unless-stopped
+    command: valkey-server --appendonly yes
+    volumes:
+      - valkey_data:/data
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  clamav:
+    image: clamav/clamav:stable
+    restart: unless-stopped
+    volumes:
+      - clamav_data:/var/lib/clamav
+
+  mailhog:
+    image: mailhog/mailhog:v1.0.1
+    restart: unless-stopped
+    ports:
+      - "1025:1025"
+      - "8025:8025"
 
   db:
     image: postgres:16-alpine
@@ -29,7 +104,14 @@ services:
       - codecrews_pgdata:/var/lib/postgresql/data
     ports:
       - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U codecrews -d codecrews"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
 volumes:
   codecrews_pgdata:
   private_uploads:
+  valkey_data:
+  clamav_data:

@@ -27,6 +27,8 @@ class BaseConfig:
     # Background jobs and external services
     REDIS_URL = os.environ.get("REDIS_URL", "redis://localhost:6379/0")
     CLAMAV_HOST = os.environ.get("CLAMAV_HOST", "localhost")
+    CLAMAV_PORT = int(os.environ.get("CLAMAV_PORT", 3310))
+    CLAMAV_TIMEOUT = float(os.environ.get("CLAMAV_TIMEOUT", 10))
     TOTP_ENCRYPTION_KEY = os.environ.get("TOTP_ENCRYPTION_KEY")
     BASE_URL = os.environ.get("BASE_URL", "http://localhost:5000")
 

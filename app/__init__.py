@@ -158,12 +158,14 @@ def create_app(config_name=None):
     from app.routes.notifications import notifications_bp
     from app.routes.public import public_bp
     from app.routes.requests import requests_bp
+    from app.routes.files import files_bp
 
     flask_app.register_blueprint(public_bp)
     flask_app.register_blueprint(auth_bp)
     flask_app.register_blueprint(admin_bp)
     flask_app.register_blueprint(contact_bp)
     flask_app.register_blueprint(requests_bp)
+    flask_app.register_blueprint(files_bp)
     limiter.limit("120 per minute")(api_bp)
     flask_app.register_blueprint(api_bp)
     flask_app.register_blueprint(coder_auth_bp)
@@ -175,17 +177,26 @@ def create_app(config_name=None):
     from app.cli import register_cli_commands
 
     register_cli_commands(flask_app)
+    from app.services.files import register_cli as register_file_cli
+    register_file_cli(flask_app)
 
-    # Ensure models are loaded for SQLAlchemy & auto-create tables if missing
+    # Ensure models are loaded for SQLAlchemy.
+    # Skip automatic table creation when generating Alembic migrations.
     with flask_app.app_context():
         from app import models as _models  # noqa: F401
 
-        try:
-            db.create_all()
-            from app.models.site_settings import SiteSettings
+        skip_auto_create = (
+            os.environ.get("FLASK_SKIP_DB_CREATE_ALL", "").strip().lower()
+            in {"1", "true", "yes"}
+        )
 
-            SiteSettings.get_settings()
-        except Exception as e:
-            flask_app.logger.warning("Auto db.create_all warning: %s", e)
+        if not skip_auto_create:
+            try:
+                db.create_all()
+                from app.models.site_settings import SiteSettings
+
+                SiteSettings.get_settings()
+            except Exception as e:
+                flask_app.logger.warning("Auto db.create_all warning: %s", e)
 
     return flask_app

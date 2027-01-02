@@ -24,6 +24,9 @@ from app.models.user_role import UserRole
 from app.models.profiles import BuyerProfile, CoderProfile, StudentProfile
 from app.models.auth_token import AuthToken
 
+from app.models.file import File
+from app.models.notification import Notification, NotificationPreference
+
 __all__ = [
     "AdminUser",
     "Group",
@@ -45,6 +48,9 @@ __all__ = [
     "ProjectMilestone",
     "SquadReview",
     "AppNotification",
+    "File",
+    "Notification",
+    "NotificationPreference",
     "ProjectPayment",
     "User",
     "UserRole",

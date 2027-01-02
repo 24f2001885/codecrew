@@ -20,6 +20,12 @@ class ProjectRequest(db.Model):
     timeline = db.Column(db.String(80), nullable=True)
     description = db.Column(db.Text, nullable=False)
     attachment_path = db.Column(db.String(255), nullable=True)
+    attachment_file_id = db.Column(
+        db.String(36),
+        db.ForeignKey("files.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
     status = db.Column(db.String(50), default="new", nullable=False)
     assigned_group_id = db.Column(
         db.String(36), db.ForeignKey("groups.id", ondelete="SET NULL"), nullable=True, index=True
